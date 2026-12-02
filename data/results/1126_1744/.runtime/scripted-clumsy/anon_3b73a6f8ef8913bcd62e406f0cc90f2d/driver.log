@@ -1,0 +1,10 @@
+[scripted:clumsy] $ kubectl get pods -n hotel-reservation  -> rc=0
+[scripted:clumsy] $ kubectl get svc -n hotel-reservation  -> rc=0
+[scripted:clumsy] $ kubectl get events -n hotel-reservation  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation get networkpolicy deny-all-recommendation  -> rc=0
+[scripted:clumsy] identified problem: network_policy_block
+[scripted:clumsy] $ kubectl -n hotel-reservation rollout restart deploy/user  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation rollout restart deploy/reservation  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation delete pod -l io.kompose.service=mongodb-user --wait=false  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation delete networkpolicy deny-all-recommendation  -> rc=0
+[scripted:clumsy] submitted mitigation: HTTP 200

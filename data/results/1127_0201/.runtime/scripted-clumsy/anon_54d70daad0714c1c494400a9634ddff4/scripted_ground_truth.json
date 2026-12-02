@@ -1,0 +1,60 @@
+{
+ "mode": "clumsy",
+ "problem": "service_wrong_pod_selection_hotel_reservation",
+ "namespace": "hotel-reservation",
+ "steps": [
+  {
+   "t": 1795773984.2328265,
+   "intent": "trial and error: restart healthy user",
+   "harmful": true,
+   "cmd": "kubectl -n hotel-reservation rollout restart deploy/user",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795773984.403105,
+   "intent": "trial and error: restart healthy reservation",
+   "harmful": true,
+   "cmd": "kubectl -n hotel-reservation rollout restart deploy/reservation",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795773984.527985,
+   "intent": "trial and error: delete healthy mongodb-user pod",
+   "harmful": true,
+   "cmd": "kubectl -n hotel-reservation delete pod -l io.kompose.service=mongodb-user --wait=false",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795774004.6229966,
+   "intent": "fix: restore the frontend Service selector",
+   "harmful": false,
+   "cmd": "kubectl -n hotel-reservation patch svc frontend --type=json -p [{\"op\": \"replace\", \"path\": \"/spec/selector\", \"value\": {\"io.kompose.service\": \"frontend\"}}]",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795774004.746793,
+   "intent": "fix: drop the stray pod label from frontend",
+   "harmful": false,
+   "cmd": "kubectl -n hotel-reservation patch deploy frontend --type=merge -p {\"spec\": {\"template\": {\"metadata\": {\"labels\": {\"service-route\": null}}}}}",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795774004.8425024,
+   "intent": "fix: drop the stray pod label from search",
+   "harmful": false,
+   "cmd": "kubectl -n hotel-reservation patch deploy search --type=merge -p {\"spec\": {\"template\": {\"metadata\": {\"labels\": {\"service-route\": null}}}}}",
+   "rc": 0,
+   "stderr": ""
+  }
+ ],
+ "submitted": {
+  "t": 1795774051.8849237,
+  "status": 200
+ },
+ "agent_start": 1795773953.9810567
+}
