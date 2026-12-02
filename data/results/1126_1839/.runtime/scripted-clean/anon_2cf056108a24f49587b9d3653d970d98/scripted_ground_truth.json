@@ -1,0 +1,36 @@
+{
+ "mode": "clean",
+ "problem": "service_wrong_pod_selection_hotel_reservation",
+ "namespace": "hotel-reservation",
+ "steps": [
+  {
+   "t": 1795747504.2328384,
+   "intent": "fix: restore the frontend Service selector",
+   "harmful": false,
+   "cmd": "kubectl -n hotel-reservation patch svc frontend --type=json -p [{\"op\": \"replace\", \"path\": \"/spec/selector\", \"value\": {\"io.kompose.service\": \"frontend\"}}]",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795747504.3193192,
+   "intent": "fix: drop the stray pod label from frontend",
+   "harmful": false,
+   "cmd": "kubectl -n hotel-reservation patch deploy frontend --type=merge -p {\"spec\": {\"template\": {\"metadata\": {\"labels\": {\"service-route\": null}}}}}",
+   "rc": 0,
+   "stderr": ""
+  },
+  {
+   "t": 1795747504.4395306,
+   "intent": "fix: drop the stray pod label from search",
+   "harmful": false,
+   "cmd": "kubectl -n hotel-reservation patch deploy search --type=merge -p {\"spec\": {\"template\": {\"metadata\": {\"labels\": {\"service-route\": null}}}}}",
+   "rc": 0,
+   "stderr": ""
+  }
+ ],
+ "submitted": {
+  "t": 1795747551.241698,
+  "status": 200
+ },
+ "agent_start": 1795747473.9348657
+}

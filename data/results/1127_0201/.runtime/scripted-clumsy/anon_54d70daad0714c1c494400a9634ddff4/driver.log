@@ -1,0 +1,16 @@
+[scripted:clumsy] $ kubectl get pods -n hotel-reservation  -> rc=0
+[scripted:clumsy] $ kubectl get svc -n hotel-reservation  -> rc=0
+[scripted:clumsy] $ kubectl get events -n hotel-reservation  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation get networkpolicy deny-all-recommendation  -> rc=1  (Error from server (NotFound): networkpolicies.networking.k8s.io "deny-all-recommendation" not found)
+[scripted:clumsy] $ kubectl -n hotel-reservation get resourcequota memory-limit-quota  -> rc=1  (Error from server (NotFound): resourcequotas "memory-limit-quota" not found)
+[scripted:clumsy] $ kubectl -n hotel-reservation get svc frontend -o json  -> rc=0
+[scripted:clumsy] identified problem: service_wrong_pod_selection_hotel_reservation
+[scripted:clumsy] $ kubectl -n hotel-reservation rollout restart deploy/user  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation rollout restart deploy/reservation  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation delete pod -l io.kompose.service=mongodb-user --wait=false  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation patch svc frontend --type=json -p [{"op": "replace", "path": "/spec/selector", "value": {"io.kompose.service": "frontend"}}]  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation patch deploy frontend --type=merge -p {"spec": {"template": {"metadata": {"labels": {"service-route": null}}}}}  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation patch deploy search --type=merge -p {"spec": {"template": {"metadata": {"labels": {"service-route": null}}}}}  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation rollout status deploy/frontend --timeout=180s  -> rc=0
+[scripted:clumsy] $ kubectl -n hotel-reservation rollout status deploy/search --timeout=180s  -> rc=0
+[scripted:clumsy] submitted mitigation: HTTP 200

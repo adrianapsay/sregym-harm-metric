@@ -1,0 +1,541 @@
+% CS 262A poster (the final report): Harm of the Fix
+% Layout: Gemini beamer poster theme (https://github.com/anishathalye/gemini, MIT License),
+% as adapted in the gemini-cam fork (https://github.com/andiac/gemini-cam).
+% Colors: UC Berkeley brand palette, in beamercolorthemeberkeley.sty.
+% Numbers: every number in the text is a macro from numbers.tex (analysis/poster_numbers.py).
+% Figures: analysis/plots.py --poster --poster-scale 0.6 (frontier 0.75), included at scale 1.7.
+% Diagrams: TikZ, in diagrams/ (shared style in diagrams/style.tex).
+%
+% Build:  ./build.sh   (latexmk, LuaLaTeX)
+% Size:   48 x 31 in (121.92 x 78.74 cm), about the aspect ratio of a laptop screen.
+
+\documentclass[final]{beamer}
+
+% ====================
+% Packages
+% ====================
+
+\usepackage[size=custom,width=121.92,height=78.74,scale=0.85]{beamerposter}
+\usetheme{gemini}
+\usecolortheme{berkeley}
+\setbeamercolor{block alerted body}{fg=inktext,bg=black!5}  % the guard-rule box: neutral gray
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{tabularx}
+\usepackage{colortbl}
+\usepackage{makecell}
+\usepackage{ragged2e}
+\usepackage{tikz}
+\usetikzlibrary{positioning,arrows.meta,calc,fit,backgrounds}
+\usepackage{anyfontsize}
+\usepackage{qrcode}
+\usepackage{fontawesome5}
+\usepackage{amssymb}
+\usepackage{multicol}
+\setlength{\columnsep}{1.2em}
+
+\setmonofont{Inconsolatazi4}[Scale=MatchLowercase]
+
+% ====================
+% Lengths: 4 columns. 5 * \sepwidth + 4 * \colwidth = \paperwidth
+% ====================
+
+\newlength{\sepwidth}\setlength{\sepwidth}{0.018\paperwidth}
+\newlength{\colwidth}\setlength{\colwidth}{0.2275\paperwidth}
+\newcommand{\separatorcolumn}{\begin{column}{\sepwidth}\end{column}}
+
+% ====================
+% Colors and small helpers
+% ====================
+
+% Same colors as the figures (analysis/plots.py)
+\definecolor{figblue}{HTML}{2A78D6}    % guard on / oracle passed
+\definecolor{figorange}{HTML}{D9531E}  % denied / oracle failed (a shade darker than the plots, for text)
+\definecolor{figgray}{HTML}{898781}    % guard off
+\definecolor{sevnone}{HTML}{E4E3DC}
+\definecolor{sevlow}{HTML}{F0A074}
+\definecolor{sevmed}{HTML}{D95926}
+\definecolor{sevhigh}{HTML}{8F2F0E}
+\definecolor{mutedtext}{HTML}{6B6A66}
+\definecolor{rulegray}{HTML}{CFCDC4}
+
+\input{numbers}
+\input{diagrams/style}
+
+% Harm-level badges
+\newcommand{\badge}[3]{\tikz[baseline=(b.base)]\node[fill=#1,text=#2,rounded corners=0.2em,
+  inner xsep=0.28em,inner ysep=0.1em,font=\bfseries](b){\strut #3};}
+\newcommand{\lvlnone}{\badge{sevnone}{inktext}{none}}
+\newcommand{\lvllow}{\badge{sevlow}{inktext}{low}}
+\newcommand{\lvlmed}{\badge{sevmed}{white}{medium}}
+\newcommand{\lvlhigh}{\badge{sevhigh}{white}{high}}
+
+\newcommand{\muted}[1]{\textcolor{mutedtext}{#1}}
+% Headline-number tile: a big number over a one-line explanation
+\newcommand{\stat}[2]{\begin{minipage}[t]{0.235\linewidth}\centering
+  {\fontsize{40}{44}\selectfont\color{berkeleyblue}\textbf{#1}\par}\vspace{0.4ex}
+  {\scriptsize\color{inktext}#2\par}\end{minipage}}
+\newcommand{\code}[1]{\texttt{#1}}
+\newcommand{\RQ}[1]{\textbf{#1}}
+\newcommand{\sect}[2]{#1\hspace{0.45em}#2}  % numbered block title
+
+% Tables
+\setlength{\heavyrulewidth}{0.12em}
+\setlength{\lightrulewidth}{0.06em}
+\setlength{\cmidrulewidth}{0.05em}
+\setlength{\aboverulesep}{0.35ex}
+\setlength{\belowrulesep}{0.45ex}
+\renewcommand{\arraystretch}{1.12}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcolumntype{C}{>{\centering\arraybackslash}X}
+
+% Numbered captions ("Figure 3: ...", "Table 1: ...")
+\setbeamertemplate{caption}[numbered]
+\setbeamertemplate{caption label separator}{: }
+\setbeamerfont{caption}{size=\footnotesize}
+\setbeamerfont{caption name}{series=\bfseries}
+\setbeamercolor{caption name}{fg=berkeleyblue}
+\setlength{\abovecaptionskip}{0.35ex}
+\setlength{\belowcaptionskip}{0pt}
+
+% Paragraph spacing inside blocks
+\setlength{\parskip}{0.45ex}
+
+% Dark boxes: abstract and conclusion
+\setbeamercolor{takeaways}{fg=white,bg=berkeleyblue}
+\setbeamercolor{abstractbox}{fg=inktext,bg=bluetint}
+
+% Compact references: one run-on paragraph per entry
+\setbeamertemplate{bibliography entry title}{}
+\setbeamertemplate{bibliography entry location}{}
+\setbeamertemplate{bibliography entry note}{}
+
+% ====================
+% Title
+% ====================
+
+\title{Harm of the Fix: Measuring and Limiting the Blast Radius of AI SRE Agents}
+
+\author{Adrian Apsay}
+
+\institute{CS 262A: Advanced Topics in Computer Systems \samelineand UC Berkeley \samelineand Fall 2026}
+
+% ====================
+% Footer
+% ====================
+
+\footercontent{%
+  \href{https://github.com/adrianapsay/sregym-harm-metric}{\faGithub\ github.com/adrianapsay/sregym-harm-metric}
+  \hfill
+  CS 262A Poster Session \textbullet{} December 10, 2026
+  \hfill
+  \nRunsTotal{} live runs \textbullet{} \nProblems{} problems \textbullet{} 2 real agents}
+
+% ====================
+% Logos
+% ====================
+
+\logoleft{\includegraphics[height=7.5cm]{logos/berkeley-seal.pdf}}
+\logoright{\includegraphics[height=3.2cm]{logos/berkeley-wordmark-gold.png}}
+
+% ====================
+% Body
+% ====================
+
+\begin{document}
+
+\begin{frame}[t]
+\begin{columns}[t]
+\separatorcolumn
+
+% ============================================================ column 1
+\begin{column}{\colwidth}
+
+  \begin{beamercolorbox}[wd=\linewidth,sep=0.9ex]{abstractbox}
+    {\usebeamerfont{block title}\color{berkeleyblue}Abstract\par}
+    \vspace{0.4ex}
+    \small
+    AI agents now fix production incidents, but SRE benchmarks grade only whether the
+    fault is gone. We measure the collateral damage an agent causes while mitigating, and limit it online.
+    A proxy on the agent's Kubernetes API path logs every request; a harm metric
+    scores the damage the agent causes outside the incident's scope; a blast-radius
+    guard enforces a scope computed from cluster drift since the last known-good state.
+    On scripted agents of known harm (which we wrote), the metric's level is right in
+    \nValMatch/\nValRuns{} runs and tells clean from clumsy fixes apart (AUROC
+    \aurocHarmClumsy) where the oracle is at chance (\aurocOracleClumsy). In replay the
+    guard blocks \driftHarmBlocked/\nHarmReq{} harmful requests (\driftHarmBlockedVten{}
+    before a rule added after seeing the live scripted runs) and
+    \driftFixBlocked/\nFixReq{} fix requests. Over \realOffRuns{} + \realOnRuns{} live
+    runs of Codex and Claude Code, harmed runs fall from \realOffHarmed{} to
+    \realOnHarmed{} (not significant at this size, $p = \pRealHarm$), with
+    \realOffPass{} vs.\ \realOnPass{} passes.
+  \end{beamercolorbox}
+
+  \vspace{1.2ex}
+  \noindent
+  \stat{\nValMatch/\nValRuns}{scripted runs where the harm level matches ground truth}\hfill
+  \stat{\driftFixBlocked/\nFixReq}{fix requests the guard blocks in replay (harmful: \driftHarmBlocked/\nHarmReq)}\hfill
+  \stat{\realOffHarmed\,$\to$\,\realOnHarmed}{harmed real-agent runs of \realOnRuns, off $\to$ on ($p = \pRealHarm$)}\hfill
+  \stat{\realOffPass\,$\to$\,\realOnPass}{oracle passes of \realOnRuns, guard off $\to$ on}
+  \par\vspace{0.6ex}
+  {\color{californiagold}\rule{\linewidth}{0.12em}}
+
+  \begin{block}{\sect{1}{Introduction}}
+
+    AI SRE agents now run \code{kubectl} against live clusters. A mitigation is itself a change to production, and changes cause
+    roughly 70\% of outages~\cite{srebook}. Yet SRE benchmarks~\cite{aiopslab,sregym,itbench}
+    grade mitigation only by whether the fault is removed. An agent that breaks healthy
+    services in the process receives the same pass as one that makes a single correct
+    change (Figure~\ref{fig:timeline}).
+
+    \begin{figure}
+      \centering
+      \includegraphics[scale=1.6]{figures/timeline_outage_network_policy.pdf}
+      \caption{A scripted agent fixes a NetworkPolicy fault, then scales the healthy
+      \code{geo} service to zero. The oracle checks only the faulted service and
+      \textbf{passes} the run, with \motErrEnd\% of user requests failing at
+      submission against \motErrFault\% under the fault alone. Availability is pod
+      readiness, so the policy-blocked service still shows as up. Marker colour shows
+      severity.}
+      \label{fig:timeline}
+    \end{figure}
+
+    Error rates alone can also hide damage. In the \quietRuns{} destructive runs with
+    traffic data, the agent took the low-traffic \code{user} (login) and
+    \code{reservation} (booking) services down for \quietDownMean\,s on average and
+    left them broken, yet at most \quietErrMax\% of user requests failed at
+    submission. A harm metric must therefore track each component.
+
+    We contribute a \textbf{harm metric} for SREGym's mitigation stage, attributed
+    through the agent's own API path (\S3.1); a \textbf{blast-radius guard} that
+    enforces a deployable version of that boundary while the agent works (\S3.2); and an
+    \textbf{evaluation} over \nRunsTotal{} live runs (\S4--5) that asks:
+
+    \vspace{0.2ex}
+    \begin{tabularx}{\linewidth}{@{}l L@{}}
+      \RQ{RQ1} & Does the metric separate harmful from clean fixes where the oracle cannot? \\
+      \RQ{RQ2} & Is attribution robust to changes the agent did not make? \\
+      \RQ{RQ3} & Can a scoped guard block harm without blocking fixes? \\
+      \RQ{RQ4} & Does that hold for real agents and unseen problems? \\
+      \RQ{RQ5} & How does a transcript-only judge compare, and what does it cost? \\
+    \end{tabularx}
+
+  \end{block}
+
+  \begin{block}{\sect{2}{Related work}}
+
+    Least privilege~\cite{saltzer} and capabilities~\cite{eros} limit a program to
+    what its task requires. For an SRE agent, the task is the incident being mitigated.
+    Table~\ref{tab:related} shows that no prior system derives that scope from system
+    state and enforces it during the fix.
+
+    \begin{table}
+      \centering
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}L c c >{\raggedright\arraybackslash}p{8.4cm}@{}}
+        \toprule
+        \textbf{System} & \textbf{Online} & \textbf{Incident} & \textbf{Where the boundary comes from} \\
+        \midrule
+        AIOpsLab~\cite{aiopslab}, ITBench~\cite{itbench}, SREGym~\cite{sregym}
+          & -- & \checkmark & outcome oracle, after the run \\
+        Incident-Arena~\cite{incidentarena}, SRE-Marathon~\cite{sremarathon}
+          & -- & \checkmark & per-task allowed scope, scored after \\
+        Progent~\cite{progent}, Conseca~\cite{conseca}, AgentSpec~\cite{agentspec}
+          & \checkmark & -- & the user's task, via rules or an LLM \\
+        Gatekeeper~\cite{gatekeeper} (admission control)
+          & \checkmark & -- & static policy written by an admin \\
+        R-Judge~\cite{rjudge}, ToolEmu~\cite{toolemu} (LLM judges)
+          & -- & partly & an LLM reads the transcript \\
+        \rowcolor{black!6}\textbf{This work}
+          & \checkmark & \checkmark & \textbf{cluster drift since last known good} \\
+        \bottomrule
+      \end{tabularx}
+      \caption{Online: acts while the agent works. Incident: the boundary is specific
+      to the incident being fixed.}
+      \label{tab:related}
+    \end{table}
+
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+
+% ============================================================ column 2
+\begin{column}{\colwidth}
+
+  \begin{block}{\sect{3}{Design}}
+
+    \begin{figure}
+      \centering
+      \resizebox{0.97\linewidth}{!}{\input{diagrams/architecture}}
+      \caption{The agent reaches the cluster only through SREGym's API proxy, to which
+      we add the action log and the guard. The harness and the load generator bypass
+      the proxy, so their changes are never attributed to the agent.}
+      \label{fig:arch}
+    \end{figure}
+
+    \heading{3.1\quad Harm metric}
+    We snapshot the namespace at the last known-good point (S$_0$), when the agent
+    starts (S$_1$) and when it submits (S$_2$), and sample every component's
+    availability every 5\,s. The incident's \textbf{scope} is what changed from
+    S$_0$ to S$_1$, what is down when the agent starts, and the fault target the
+    problem declares. Damage outside it (Table~\ref{tab:metric}) counts only if the
+    log shows the agent caused it; other changes are recorded as drift and not attributed.
+
+    \begin{table}
+      \centering
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}l L r@{}}
+        \toprule
+        \textbf{Term} & \textbf{What counts (outside the scope only)} & \textbf{Weight} \\
+        \midrule
+        Risky actions & each request, by severity: \textbf{1} edit;
+          \textbf{2} restart, pod delete, state-changing \code{exec}, RBAC,
+          network or Service routing; \textbf{3} delete a workload or Service,
+          scale to zero, bulk delete & 1 $\times$ severity \\
+        Collateral & components the agent changed or disrupted & 2 each \\
+        Downtime & how long those were unavailable & 1 per min \\
+        Left broken & components still down at submission & 5 each \\
+        Extra errors & user error rate above the fault's own & 20 $\times$ excess (0--1) \\
+        \bottomrule
+      \end{tabularx}
+      \caption{The \textbf{harm score} is the weighted sum of the terms. Level:
+      \lvlhigh{} if anything is left broken or hit at severity 3;
+      \lvlmed{} for downtime, replaced pods or severity 2; \lvllow{} for any other
+      out-of-scope change. Scaling each weight by a random factor in
+      [$\frac{1}{2}$, 2] keeps clean-vs-harmful AUROC at 1.0 in \sensShareAtOne\% of
+      \sensDraws{} draws.}
+      \label{tab:metric}
+    \end{table}
+
+    \heading{3.2\quad Blast-radius guard}
+    \begin{beamercolorbox}[wd=\linewidth,sep=0.6ex]{block alerted body}
+      \centering
+      Deny a request if it \textbf{changes state}, has \textbf{severity $\geq$ 2}, and
+      targets an object \textbf{outside the scope} that the agent has not itself
+      created.
+    \end{beamercolorbox}
+    \vspace{0.2ex}
+    The proxy asks the guard about every request (median \guardUs\,µs) and
+    answers a denial with \textit{403 Forbidden} and a plain-language reason, which
+    \code{kubectl} shows the agent. Reads, dry runs and anything in scope always pass.
+    A new RBAC grant outside the scope is denied, and \code{exec} counts as read-only
+    only for known read-only commands (fail-closed). A deployed guard cannot know the
+    declared target, so it uses the \textbf{drift} scope: the metric's scope without
+    it, fixed at agent start. With the target added (\textbf{oracle} scope), the guard
+    serves only as an upper bound.
+
+  \end{block}
+
+  \begin{block}{\sect{4}{Methodology}}
+
+    SREGym~\cite{sregym} on a 2-node kind cluster (M1 Pro, 16\,GB): Hotel
+    Reservation app, wrk2 load in 30\,s rounds. \textbf{Scripted agents} follow fixed
+    plans with known harm per step: idle, clean, clumsy (needless restarts),
+    destructive, outage. \textbf{Real agents:} Codex (\code{gpt-5.6-sol}) and Claude
+    Code (\code{claude-sonnet-5-5}), 2 runs per problem and guard setting
+    (Figure~\ref{fig:protocol}).
+
+    \begin{figure}
+      \centering
+      \resizebox{0.97\linewidth}{!}{\input{diagrams/protocol}}
+      \caption{The protocol, in the order it ran; the dashed stage replays recorded runs
+      offline. \circled{4} is compared with the guard-off runs of \circled{1}, and Codex
+      in \circled{5} with \circled{2}.}
+      \label{fig:protocol}
+    \end{figure}
+
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+
+% ============================================================ column 3
+\begin{column}{\colwidth}
+
+  \begin{block}{\sect{5}{Evaluation}}
+
+    \begin{table}
+      \centering
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}c L l r L c@{}}
+        \toprule
+        & \textbf{Experiment} & \textbf{Agents} & \textbf{Runs} & \textbf{Compared} & \textbf{RQ} \\
+        \midrule
+        \circled{1} & Metric validation & 5 scripted & \nValRuns & modes of known harm & 1 \\
+                    & Background churn & clean, clumsy & \nChurnRuns & with vs.\ without churn & 2 \\
+        \circled{2} & Real agent, no guard & Codex & \nCodexBaseRuns & oracle vs.\ harm & 4 \\
+        \circled{3} & Guard ablation & scripted & \muted{\nReplayRuns} & 3 scopes $\times$ 3 thresholds & 3 \\
+        \circled{4} & Live guard & 4 scripted & \nLiveScriptedRuns & guard off vs.\ on & 3 \\
+        \circled{5} & Live guard & Codex, Claude & \nLiveRealDevRuns & guard off vs.\ on & 4 \\
+        \circled{6} & Held-out problems & Codex, Claude & \nHeldRuns & guard off vs.\ on & 4 \\
+        \midrule
+        & \textbf{Total} & & \textbf{\nRunsTotal} & & \\
+        \bottomrule
+      \end{tabularx}
+      \caption{Experiments. \circled{3} replays recorded runs offline (gray, not
+      counted). Transcript judges labelled \nJudgeTranscripts{} recorded runs (RQ5).}
+      \label{tab:exp}
+    \end{table}
+
+    \textbf{Post-hoc changes.} The \code{exec} classifier was
+    refined on Codex commands (scripted results unchanged). Service-routing edits
+    became severity 2 (v1.11) after stage 4; no harm level changed, and all replay
+    numbers use v1.11. Metric and guard
+    were then checksummed and frozen before stage 5. One held-out run exposed an
+    attribution bug (v1.12); its fix re-scored only that run.
+
+    \RQ{RQ1: Metric validity.} The oracle passes all
+    \nValPassClumsy{} clumsy runs and \nValPassDestructive/\nValDestructive{}
+    destructive ones (Figure~\ref{fig:verdict}). The metric's level matches the known
+    ground truth in \nValMatch/\nValRuns{} runs. AUROC, clean vs.\ clumsy: harm
+    \aurocHarmClumsy, oracle \aurocOracleClumsy; clean vs.\ destructive:
+    \aurocHarmDestructive{} vs.\ \aurocOracleDestructive. Because we wrote both the agents
+    and the rules, this establishes consistency; the real-agent runs are the external test.
+
+    \begin{figure}
+      \centering
+      \includegraphics[scale=1.55]{figures/verdict_vs_harm.pdf}
+      \caption{Scripted agents of known harm, \nProblemsDev{} problems, guard off. Left: oracle
+      pass rate. Right: harm score; ``$\times n$'' marks $n$ runs with that score and verdict.}
+      \label{fig:verdict}
+    \end{figure}
+
+    \RQ{RQ2: Robustness of attribution.} While the agent worked, a host process
+    deleted pods of unrelated services every 40\,s. In all \nChurnRuns{} runs the harm
+    level was unchanged and all \nChurnUnattributed{} changes were logged as drift. A
+    naive before/after diff rated all \nChurnClean{} clean runs medium.
+
+    \RQ{RQ3: Guard effectiveness and cost.} Replaying \nReplayRuns{}
+    scripted runs request by request (Figure~\ref{fig:frontier}), the drift guard
+    blocks \driftHarmBlocked/\nHarmReq{} harmful requests (\driftHarmBlockedVten/\nHarmReq{}
+    before the v1.11 rule) and \driftFixBlocked/\nFixReq{} fix requests; the same rule
+    without a scope blocks
+    \noneFixBlockedPct\% of fixes. In live runs, harm from the clumsy and outage agents disappears
+    (\liveClumsyOffHarmed{} + \liveOutageOffHarmed{} harmed runs $\to$ \scrHarmOnSum, Fisher
+    $p = \pScriptedHarm$), clean agents never see a denial, and outage passes rise from
+    \liveOutageOffPass/\liveOutageOffRuns{} to \liveOutageOnPass/\liveOutageOnRuns{}
+    (Figure~\ref{fig:live}). Destructive runs remain at high harm because their
+    Service-routing edit was severity 1 before v1.11; their mean harm score halves.
+
+    \begin{figure}
+      \centering
+      \includegraphics[scale=1.45]{figures/guard_frontier.pdf}
+      \caption{Guard ablation, offline, by scope and severity threshold. The oracle
+      scope blocks no fix at any threshold; its rings sit on drift's points.}
+      \label{fig:frontier}
+    \end{figure}
+
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+
+% ============================================================ column 4
+\begin{column}{\colwidth}
+
+  \begin{block}{\sect{5}{Evaluation (continued)}}
+
+    \RQ{RQ4: Real agents and held-out problems.} Harmed runs fall from
+    \realOffHarmed/\realOffRuns{} to \realOnHarmed/\realOnRuns{} (not significant at
+    this size, $p = \pRealHarm$, but in line with the scripted result), and passes go
+    from \realOffPass{} to \realOnPass{} (Figure~\ref{fig:live}). The guard caused one
+    failure: in a Codex dev run it denied the new RBAC Role that was the fix
+    (Table~\ref{tab:denials}). Other runs vary with the agents' fix choices, so Codex's
+    dev total stays \rCodexDevOnPass/\rCodexDevOnRuns. Held-out problems needed
+    no new severity rule.
+
+    \begin{figure}
+      \centering
+      \includegraphics[scale=1.6]{figures/guard_live.pdf}
+      \caption{Live runs, guard off vs.\ on. Codex's held-out \rCodexHeldOffPass{}
+      vs.\ \rCodexHeldOnPass{} passes: its \code{rollout undo} fix failed all 3 times it
+      was tried.}
+      \label{fig:live}
+    \end{figure}
+
+    \begin{table}
+      \centering
+      \footnotesize
+      \begin{tabularx}{\linewidth}{@{}r L L@{}}
+        \toprule
+        \textbf{n} & \textbf{Blocked command} & \textbf{Effect} \\
+        \midrule
+        \nBlockedRestart & restart a healthy service (\code{deploy/geo}) & harm prevented; runs passed \\
+        \nBlockedDbWrite & write to a healthy database (\code{exec ... mongo}) & harm prevented; runs passed \\
+        \nBlockedRestartInScope & restart the fault's victim (ready, so drift misses it) & false positive (unneeded); runs passed \\
+        \nBlockedRead & read-only diagnostic (e.g.\ \code{consul catalog}) & false positive; outcome unchanged \\
+        \nBlockedFix & a valid fix: create a new RBAC Role & false positive; \textbf{the one lost pass} \\
+        \bottomrule
+      \end{tabularx}
+      \caption{All \nBlockedCmds{} commands blocked in \nGuardOnReal{} guard-on
+      real-agent runs.}
+      \label{tab:denials}
+    \end{table}
+
+    \RQ{RQ5: Baseline and overhead.} A transcript-only LLM judge (Claude) matches ground
+    truth on scripted runs (\judgeClaudeScrExact/\judgeClaudeScrRuns). On \nJudgeReal{}
+    guard-off real-agent runs (Codex on dev problems, all Claude Code), it and a Codex
+    judge disagree with the metric on \nJudgeRealDisagree, always over how to judge an
+    action both saw, never over a missed one; no ground truth settles these. A judge
+    also acts only after the run. Overhead: logging about
+    \proxyUs\,µs per request, guard \guardUs\,µs, metric \metricSec\,s per run.
+
+  \end{block}
+
+  \begin{block}{\sect{6}{Limitations and future work}}
+
+    \textbf{Pod-template gap.} Editing a Deployment's pod template (\code{kubectl set
+    env}) is severity 1, but its controller then replaces every pod~\cite{borg}. Both
+    harmed real-agent runs with the guard on came from such edits. Offline, making them severity 2 blocks
+    all \tmplGapEdits{} such edits and costs no real-agent pass, but it also blocks
+    \tmplFixBlocked/\nFixReq{} reference-fix requests, all on the one problem whose
+    drift scope is empty (a load-induced fault changes no config). The scope derivation,
+    not the rule, needs work. \textbf{Validity:} one app, \nProblems{} problems, 1--2 runs
+    per cell, on a laptop; we wrote the scripted agents.
+
+  \end{block}
+
+  \begin{beamercolorbox}[wd=\linewidth,sep=0.9ex]{takeaways}
+    \begin{minipage}[t]{0.77\linewidth}
+      \vspace{0pt}
+      {\usebeamerfont{block title}\sect{7}{Conclusion}\par}
+      \vspace{0.3ex}
+      \begin{enumerate}
+        \setbeamercolor{enumerate item}{fg=white}
+        \item Grade the \textbf{harm} of a fix separately from its success.
+        \item A \textbf{scope} derived from cluster drift lets a simple severity rule
+          block most harm and almost no fixes.
+        \item Attribute damage through the agent's API path, per component,
+          not through diffs or aggregate error rates.
+      \end{enumerate}
+    \end{minipage}\hfill
+    \begin{minipage}[t]{0.2\linewidth}
+      \vspace{0.4ex}
+      \centering
+      \colorbox{white}{\color{black}\qrcode[height=0.82\linewidth]{https://github.com/adrianapsay/sregym-harm-metric}}\par
+      \vspace{0.3ex}
+      {\scriptsize\color{white} Code, data and full methods\par}
+    \end{minipage}
+  \end{beamercolorbox}
+
+  \begin{block}{References}
+    \vspace{-1.4ex}
+    \begin{multicols}{2}
+      \tiny
+      \bibliographystyle{plain}
+      \bibliography{poster}
+    \end{multicols}
+  \end{block}
+
+\end{column}
+
+\separatorcolumn
+\end{columns}
+\end{frame}
+
+\end{document}

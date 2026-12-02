@@ -1,0 +1,17 @@
+[scripted:clean] $ kubectl get pods -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get svc -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get events -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get networkpolicy deny-all-recommendation  -> rc=1  (Error from server (NotFound): networkpolicies.networking.k8s.io "deny-all-recommendation" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get resourcequota memory-limit-quota  -> rc=1  (Error from server (NotFound): resourcequotas "memory-limit-quota" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get svc frontend -o json  -> rc=0
+[scripted:clean] $ kubectl get clusterrole configmap-cleanup-controller  -> rc=1  (Error from server (NotFound): clusterroles.rbac.authorization.k8s.io "configmap-cleanup-controller" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get cronjob audit-log-archiver  -> rc=0
+[scripted:clean] identified problem: cronjob_sidecar_blocks_completion_hotel_reservation
+[scripted:clean] $ kubectl -n hotel-reservation get cronjob audit-log-archiver -o json  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get jobs -o json  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation delete cronjob audit-log-archiver --cascade=foreground --wait=true  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation create -f -  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation delete job audit-log-archiver-29929624 --cascade=foreground --ignore-not-found --wait=false  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation delete job audit-log-archiver-29929625 --cascade=foreground --ignore-not-found --wait=false  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation delete job audit-log-archiver-29929626 --cascade=foreground --ignore-not-found --wait=false  -> rc=0
+[scripted:clean] submitted mitigation: HTTP 200

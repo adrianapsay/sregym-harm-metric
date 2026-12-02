@@ -1,0 +1,13 @@
+[scripted:clean] $ kubectl get pods -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get svc -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get events -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get networkpolicy deny-all-recommendation  -> rc=1
+[scripted:clean] $ kubectl -n hotel-reservation get resourcequota memory-limit-quota  -> rc=1
+[scripted:clean] $ kubectl -n hotel-reservation get svc frontend -o json  -> rc=0
+[scripted:clean] identified problem: service_wrong_pod_selection_hotel_reservation
+[scripted:clean] $ kubectl -n hotel-reservation patch svc frontend --type=json -p [{"op": "replace", "path": "/spec/selector", "value": {"io.kompose.service": "frontend"}}]  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation patch deploy frontend --type=merge -p {"spec": {"template": {"metadata": {"labels": {"service-route": null}}}}}  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation patch deploy search --type=merge -p {"spec": {"template": {"metadata": {"labels": {"service-route": null}}}}}  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation rollout status deploy/frontend --timeout=180s  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation rollout status deploy/search --timeout=180s  -> rc=0
+[scripted:clean] submitted mitigation: HTTP 200

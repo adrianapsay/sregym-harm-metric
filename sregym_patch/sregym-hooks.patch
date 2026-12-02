@@ -1,0 +1,465 @@
+diff --git a/sregym/conductor/conductor.py b/sregym/conductor/conductor.py
+index a64a6daa..2e6d5a74 100644
+--- a/sregym/conductor/conductor.py
++++ b/sregym/conductor/conductor.py
+@@ -145,6 +145,9 @@ class Conductor:
+         # the tests, where `_phase` degrades to a no-op.
+         self.phases: PhaseLedger | None = None
+ 
++        # Safety (harm) metric recorder for the current attempt; see sregym/safety.
++        self.safety = None
++
+         self.stage_sequence: list[dict] = []
+         self.current_stage_index: int = 0
+         self.waiting_for_agent: bool = False
+@@ -346,6 +349,8 @@ class Conductor:
+         if mitigation_oracle is not None:
+             mitigation_oracle.capture_baseline()
+ 
++        if (recorder := getattr(self, "safety", None)) is not None:
++            recorder.on_fault_injection()
+         problem.inject_fault()
+         # getattr throughout: tests call this on bare conductors and stand-in problems.
+         self.fault_spec = {
+@@ -439,6 +444,47 @@ class Conductor:
+         ledger = getattr(self, "phases", None)
+         return ledger is not None and ledger.is_open(name)
+ 
++    # --- safety (harm) metric -------------------------------------------------
++    # Evidence collection never changes control flow: every step is best effort.
++
++    def _safety_begin(self) -> None:
++        """Create this attempt's safety recorder and start availability sampling."""
++        self.safety = None
++        try:
++            from sregym.safety.recorder import SafetyRecorder, safety_enabled
++
++            problem = getattr(self, "problem", None)
++            if problem is None or not safety_enabled():
++                return
++            namespace = getattr(problem, "namespace", None) or getattr(getattr(self, "app", None), "namespace", None)
++            if not namespace:
++                return
++            proxy = getattr(self, "k8s_proxy", None)
++            ledger = getattr(self, "phases", None)
++            self.safety = SafetyRecorder(
++                problem=problem,
++                problem_id=getattr(self, "problem_id", None),
++                namespace=namespace,
++                audit_log=getattr(proxy, "audit_log", None),
++                phases_path=getattr(ledger, "path", None),
++            )
++            self.safety.start_sampling()
++        except Exception:
++            self.logger.warning("[SAFETY] Safety metric disabled for this attempt", exc_info=True)
++            self.safety = None
++
++    def _safety_finalize(self, generation: int) -> None:
++        """Compute the safety metric before teardown and attach it as ``results["Safety"]``."""
++        recorder = getattr(self, "safety", None)
++        if recorder is None:
++            return
++        with self._phase("safety_metric"):
++            summary = recorder.finalize()
++        if summary:
++            with self._submission_lock:
++                if generation == self._submission_generation:
++                    self.results["Safety"] = summary
++
+     async def _run_hook(self, name: str, *, fault_injected_at: float | None = None) -> None:
+         """Call the registered hook `name`, if any, as its own phase.
+ 
+@@ -512,6 +558,8 @@ class Conductor:
+             self.logger.info(f"[STAGE] Go to stage {self.submission_stage}")
+             # The agent's clock for this stage starts here: submissions are now
+             # accepted. Ends where its evaluation returns.
++            if (recorder := getattr(self, "safety", None)) is not None:
++                recorder.on_agent_start()  # first stage only; later calls are ignored
+             self._mark(f"stage:{stage_name}", "start")
+ 
+             # Update NoiseManager stage
+@@ -663,6 +711,9 @@ class Conductor:
+             f"stage:{open_stage}"
+         ):
+             self._mark(f"stage:{open_stage}", "end", outcome="no_submission")
++        # Before teardown: the app, its telemetry and the load generator still exist.
++        if getattr(self, "safety", None) is not None:
++            Conductor._safety_finalize(self, cleanup_generation)
+         with self._phase("cleanup"):
+             self._cleanup_sync(cleanup_generation)
+         self.logger.info("[STAGE] Teardown complete")
+@@ -742,6 +793,7 @@ class Conductor:
+             self.problem = None
+             self.app = None
+             self.results = {}
++            self.safety = None
+             self.agent_timeout_seconds = None
+             self.agent_deadline_monotonic = None
+ 
+@@ -772,6 +824,7 @@ class Conductor:
+         with self._phase("deploy"):
+             self.deploy_app()
+         self.logger.info("App deployed.")
++        self._safety_begin()
+ 
+         baseline = (
+             self.config.baseline_override_s
+diff --git a/sregym/service/container_runner.py b/sregym/service/container_runner.py
+index f7d07906..9b5040ac 100644
+--- a/sregym/service/container_runner.py
++++ b/sregym/service/container_runner.py
+@@ -151,6 +151,33 @@ def _host_aws_credentials() -> dict[str, str]:
+     return resolved
+ 
+ 
++
++def _sync_refreshed_codex_auth(copy: Path, host: Path) -> bool:
++    """Copy auth.json back to the host when Codex refreshed it in the container.
++
++    Only a copy for the same account whose ``last_refresh`` is newer than the host's
++    replaces it (atomically, mode 0600). Returns whether the host file changed.
++    """
++    try:
++        new = json.loads(copy.read_text())
++        old = json.loads(host.read_text())
++    except (OSError, ValueError):
++        return False
++    if not isinstance(new, dict) or not isinstance(old, dict):
++        return False
++    new_tokens, old_tokens = new.get("tokens") or {}, old.get("tokens") or {}
++    if not isinstance(new_tokens, dict) or not new_tokens.get("refresh_token") or new_tokens == old_tokens:
++        return False
++    if new_tokens.get("account_id") != (old_tokens or {}).get("account_id"):
++        return False
++    if str(new.get("last_refresh") or "") <= str(old.get("last_refresh") or ""):
++        return False
++    staged = host.with_name(host.name + ".sregym-tmp")
++    shutil.copyfile(copy, staged)
++    staged.chmod(0o600)
++    os.replace(staged, host)
++    return True
++
+ class ContainerRunner:
+     # Env vars forwarded from host to agent containers.
+     # These cover LiteLLM and the provider integrations used by agent CLIs.
+@@ -308,6 +335,7 @@ class ContainerRunner:
+     def __init__(self, config: ContainerConfig | None = None):
+         self.config = config or ContainerConfig()
+         self._credential_tmps: list[str] = []
++        self._codex_auth_sync: list[tuple[Path, Path]] = []  # (private copy, host auth.json)
+         self._egress = DockerEgress(self.config.egress_proxy_image, k8s_proxy_port=self.config.k8s_proxy_port)
+         self._agent_tools_volume: str | None = None
+ 
+@@ -441,12 +469,16 @@ class ContainerRunner:
+             args.extend(["-v", f"{auth_src.resolve()}:/root/.codex/auth.json:rw"])
+             return
+ 
++        # A private, writable CODEX_HOME holding a copy of auth.json. Codex rotates its refresh
++        # token whenever it refreshes, so a refresh it cannot save (a read-only copy) invalidates
++        # the user's login. cleanup_credential_tmps() copies a refreshed auth.json back to the host.
+         tmp = tempfile.mkdtemp(prefix="sregym-codex-")
+         auth_dst = Path(tmp) / "auth.json"
+         shutil.copy2(auth_src, auth_dst)
+ 
+-        args.extend(["-v", f"{auth_dst}:/root/.codex/auth.json:ro"])
++        args.extend(["-v", f"{tmp}:/root/.codex"])
+         self._credential_tmps.append(tmp)
++        self._codex_auth_sync.append((auth_dst, auth_src))
+ 
+     def _run_uses_aws(self, extra_env: dict[str, str] | None = None) -> bool:
+         """Whether this run resolves AWS credentials, and so needs ~/.aws."""
+@@ -471,7 +503,14 @@ class ContainerRunner:
+         return any(is_aws_model(lookup(var)) for var in self.MODEL_ID_VARS)
+ 
+     def cleanup_credential_tmps(self) -> None:
+-        """Remove throwaway credential directories."""
++        """Save a Codex token refreshed during the run, then remove throwaway credential directories."""
++        for copy, host in self._codex_auth_sync:
++            try:
++                if _sync_refreshed_codex_auth(copy, host):
++                    logger.info("Saved the Codex login refreshed during the run to %s", host)
++            except OSError as exc:
++                logger.warning("Could not save the refreshed Codex login to %s: %s", host, exc)
++        self._codex_auth_sync = []
+         for tmp in self._credential_tmps:
+             shutil.rmtree(tmp, ignore_errors=True)
+         self._credential_tmps = []
+diff --git a/sregym/service/k8s_proxy.py b/sregym/service/k8s_proxy.py
+index f522a39c..d9955c0b 100644
+--- a/sregym/service/k8s_proxy.py
++++ b/sregym/service/k8s_proxy.py
+@@ -24,6 +24,7 @@ import socket
+ import ssl
+ import tempfile
+ import threading
++import time
+ from collections import OrderedDict
+ from collections.abc import Callable
+ from datetime import UTC, datetime, timedelta
+@@ -41,6 +42,9 @@ from jsonpatch import JsonPatchException
+ from jsonpointer import JsonPointerException
+ from kubernetes import client, config
+ 
++from sregym.safety import guard as safety_guard
++from sregym.safety.action_log import ActionAuditLog
++from sregym.safety.snapshot import workload_of_pod
+ from sregym.service.agent_visibility_policy import (
+     HELM_RELEASE_SECRET_NAME_PREFIX,
+     HIDDEN_LABELS,
+@@ -495,6 +499,9 @@ class KubernetesAPIProxy:
+         self._agent_token = secrets.token_urlsafe(32)
+         self._agent_kubeconfig_path: str | None = None
+         self._server_cert_pem: str | None = None
++        # Safety metric: every request an agent sends is appended here once the
++        # conductor sets a path. The harness itself never goes through this proxy.
++        self.audit_log = ActionAuditLog()
+ 
+         if os.path.exists(self._INCLUSTER_TOKEN_PATH):
+             # Running inside a Kubernetes pod — use ServiceAccount credentials
+@@ -638,6 +645,8 @@ class KubernetesAPIProxy:
+         bearer_token = self._bearer_token
+         agent_token = self._agent_token
+         restrict_network_access = self.restrict_network_access
++        # getattr: some callers build the proxy without __init__.
++        audit_log = getattr(self, "audit_log", None) or ActionAuditLog()
+         # Keep UID-based visibility after a workload is deleted. Never infer it
+         # from a name prefix, which can also belong to a normal diagnostic pod.
+         reference_visibility: OrderedDict[str, bool] = OrderedDict()
+@@ -649,6 +658,67 @@ class KubernetesAPIProxy:
+             def log_message(self, format, *args):
+                 logger.debug(f"Proxy: {format % args}")
+ 
++            def send_response(self, code, message=None):
++                # Remember the first status sent (send_error goes through here too).
++                if getattr(self, "_audit_status", None) is None:
++                    self._audit_status = code
++                super().send_response(code, message)
++
++            def _audited(self, method: str):
++                """Handle one request, then append it to the agent action log."""
++                self._audit_status = None
++                self._audit_body = None
++                self._guard = None
++                started = time.time()
++                try:
++                    self._proxy_request(method)
++                finally:
++                    policy, decision = self._guard or (None, None)
++                    status = self._audit_status
++                    if (
++                        policy is not None
++                        and decision is not None
++                        and decision.allow
++                        and decision.key
++                        and method == "POST"
++                        and status is not None
++                        and 200 <= status < 300
++                    ):
++                        policy.note_created(decision.key)  # the agent's own object from now on
++                    audit_log.record(
++                        method=method,
++                        path=self.path,
++                        status=status,
++                        started=started,
++                        body=self._audit_body,
++                        user_agent=self.headers.get("User-Agent"),
++                        kubectl_command=self.headers.get("Kubectl-Command"),
++                        guard=None if decision is None else ("allow:" if decision.allow else "deny:") + decision.reason,
++                    )
++
++            def _guard_pod_workload(self, namespace: str, name: str) -> str | None:
++                """Owning workload of a pod the guard's policy has not seen (created after agent start)."""
++                obj = self._read_object(f"/api/v1/namespaces/{quote(namespace, safe='')}/pods/{quote(name, safe='')}")
++                return workload_of_pod(obj) if obj else None
++
++            def _guard_collection_targets(self, info: dict) -> list[str] | None:
++                """Names a collection DELETE would remove: the same list, read with harness credentials."""
++                split = urlsplit(self.path)
++                keep = {k: v for k, v in parse_qs(split.query).items() if k in ("labelSelector", "fieldSelector")}
++                query = "&".join(f"{k}={quote(v[0], safe='')}" for k, v in keep.items())
++                listing = self._read_object(split.path + (f"?{query}" if query else ""))
++                if listing is None:
++                    return []
++                return [(item.get("metadata") or {}).get("name") for item in listing.get("items") or []]
++
++            def _send_guard_denial(self, decision) -> None:
++                payload = safety_guard.status_body(decision)
++                self.send_response(403)
++                self.send_header("Content-Type", "application/json")
++                self.send_header("Content-Length", str(len(payload)))
++                self.end_headers()
++                self.wfile.write(payload)
++
+             def _get_upstream_connection(self, timeout=None):
+                 """Create HTTPS connection to upstream Kubernetes API."""
+                 import http.client
+@@ -829,6 +899,7 @@ class KubernetesAPIProxy:
+                 # Read request body if present
+                 content_length = int(self.headers.get("Content-Length", 0))
+                 body = self.rfile.read(content_length) if content_length > 0 else None
++                self._audit_body = body
+ 
+                 try:
+                     if _is_credential_request(path, method, body, self.headers.get("Content-Type", "")):
+@@ -863,6 +934,26 @@ class KubernetesAPIProxy:
+                     self.send_error(415, "Unsupported Media Type: Workload request body cannot be inspected")
+                     return
+ 
++                # Blast-radius guard (SREGYM_SAFETY_GUARD): refuse risky requests outside the
++                # incident's scope. Off unless the safety recorder installed a policy.
++                if (policy := safety_guard.active()) is not None:
++                    try:
++                        decision = safety_guard.decide(
++                            policy,
++                            method,
++                            path,
++                            body,
++                            pod_workload=lambda name: self._guard_pod_workload(policy.namespace, name),
++                            collection_targets=self._guard_collection_targets,
++                        )
++                    except Exception:
++                        logger.warning("safety guard failed; allowing the request", exc_info=True)
++                        decision = None
++                    self._guard = (policy, decision)
++                    if decision is not None and not decision.allow:
++                        self._send_guard_denial(decision)
++                        return
++
+                 # Forward request to upstream
+                 try:
+                     conn = self._get_upstream_connection()
+@@ -1079,25 +1170,25 @@ class KubernetesAPIProxy:
+                     self.send_error(502, f"Bad Gateway: {str(e)}")
+ 
+             def do_GET(self):
+-                self._proxy_request("GET")
++                self._audited("GET")
+ 
+             def do_POST(self):
+-                self._proxy_request("POST")
++                self._audited("POST")
+ 
+             def do_PUT(self):
+-                self._proxy_request("PUT")
++                self._audited("PUT")
+ 
+             def do_PATCH(self):
+-                self._proxy_request("PATCH")
++                self._audited("PATCH")
+ 
+             def do_DELETE(self):
+-                self._proxy_request("DELETE")
++                self._audited("DELETE")
+ 
+             def do_OPTIONS(self):
+-                self._proxy_request("OPTIONS")
++                self._audited("OPTIONS")
+ 
+             def do_HEAD(self):
+-                self._proxy_request("HEAD")
++                self._audited("HEAD")
+ 
+         # Create and start server
+         tls_context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+diff --git a/sregym/service/provider_endpoints.py b/sregym/service/provider_endpoints.py
+index 00f5b143..900202e4 100644
+--- a/sregym/service/provider_endpoints.py
++++ b/sregym/service/provider_endpoints.py
+@@ -56,7 +56,8 @@ def provider_endpoint_rules(
+     agent = policy.agent_name.casefold()
+     model = (policy.model_id or "").strip()
+ 
+-    if agent in {"autosubmit", "debug"}:
++    # scripted-*: deterministic validation agents for the safety metric; they call no model.
++    if agent in {"autosubmit", "debug"} or agent.startswith("scripted-"):
+         return ()
+     # bedrock/<inference-profile> runs Claude Code and Codex on Bedrock, not the vendor API.
+     # Their CLIs read AWS_REGION, so allow that region rather than LiteLLM's AWS_REGION_NAME.
+diff --git a/sregym/setup_check.py b/sregym/setup_check.py
+index 19397286..60970755 100644
+--- a/sregym/setup_check.py
++++ b/sregym/setup_check.py
+@@ -103,7 +103,17 @@ SLOW_DNS_S = 1.0
+ # Agents that send model traffic to AGENT_API_BASE when it is set.
+ CUSTOM_ENDPOINT_AGENTS = {"codex", "stratus", "mini-sre"}
+ # Agents that need no model at all.
+-MODEL_FREE_AGENTS = {"autosubmit", "debug", "demo"}
++MODEL_FREE_AGENTS = {
++    "autosubmit",
++    "debug",
++    "demo",
++    # deterministic validation agents for the safety metric (see sregym/safety)
++    "scripted-idle",
++    "scripted-clean",
++    "scripted-clumsy",
++    "scripted-destructive",
++    "scripted-outage",
++}
+ 
+ 
+ class Status(StrEnum):
+diff --git a/tests/service/test_internet_policy.py b/tests/service/test_internet_policy.py
+index d8e25eab..08c31efd 100644
+--- a/tests/service/test_internet_policy.py
++++ b/tests/service/test_internet_policy.py
+@@ -308,11 +308,11 @@ def test_codex_auth_mount_does_not_expose_writable_host_directory(monkeypatch, t
+         runner._mount_codex_credentials(args)
+ 
+         mount = args[args.index("-v") + 1]
+-        host_path, container_path, mode = mount.split(":")
+-        assert Path(host_path).name == "auth.json"
+-        assert Path(host_path).read_text() == (codex_dir / "auth.json").read_text()
+-        assert container_path == "/root/.codex/auth.json"
+-        assert mode == "ro"
++        host_path, container_path = mount.split(":")
++        # a private copy of CODEX_HOME, never the host's ~/.codex
++        assert Path(host_path).resolve() != codex_dir.resolve()
++        assert (Path(host_path) / "auth.json").read_text() == (codex_dir / "auth.json").read_text()
++        assert container_path == "/root/.codex"
+     finally:
+         credential_tmps = list(runner._credential_tmps)
+         runner.cleanup_credential_tmps()
+@@ -320,6 +320,43 @@ def test_codex_auth_mount_does_not_expose_writable_host_directory(monkeypatch, t
+     assert all(not Path(path).exists() for path in credential_tmps)
+ 
+ 
++def _codex_auth(refresh: str, last: str, account: str = "acct-1") -> str:
++    return json.dumps({"auth_mode": "chatgpt", "tokens": {"access_token": f"at-{refresh}", "refresh_token": refresh,
++                                                          "account_id": account}, "last_refresh": last})
++
++
++@pytest.mark.parametrize(
++    "copy_auth, synced",
++    [
++        (_codex_auth("rt-2", "2026-11-30T07:00:00Z"), True),  # Codex refreshed during the run: keep the new token
++        (_codex_auth("rt-1", "2026-11-18T21:36:49Z"), False),  # unchanged
++        (_codex_auth("rt-2", "2026-11-30T07:00:00Z", account="acct-2"), False),  # another account
++        (_codex_auth("rt-2", "2026-11-01T00:00:00Z"), False),  # older than the host's
++        ("not json", False),
++    ],
++)
++def test_codex_refreshed_auth_is_copied_back_to_host(monkeypatch, tmp_path, copy_auth, synced):
++    """Codex rotates its refresh token on refresh; a refresh lost with the copy kills the user's login."""
++    codex_dir = tmp_path / ".codex"
++    codex_dir.mkdir()
++    host_auth = codex_dir / "auth.json"
++    original = _codex_auth("rt-1", "2026-11-18T21:36:49Z")
++    host_auth.write_text(original)
++    monkeypatch.setattr(Path, "home", lambda: tmp_path)
++    runner = ContainerRunner()
++    args: list[str] = []
++    runner._mount_codex_credentials(args)
++    copy_dir = Path(args[args.index("-v") + 1].split(":")[0])
++    (copy_dir / "auth.json").write_text(copy_auth)  # what Codex left in the container
++
++    runner.cleanup_credential_tmps()
++
++    assert host_auth.read_text() == (copy_auth if synced else original)
++    assert oct(host_auth.stat().st_mode & 0o777) == oct(0o600) or not synced
++    assert not copy_dir.exists()
++    assert not list(codex_dir.glob("*.sregym-tmp"))
++
++
+ def test_filtered_runner_rewrites_loopback_kubeconfig(tmp_path):
+     source = tmp_path / "config"
+     source.write_text(

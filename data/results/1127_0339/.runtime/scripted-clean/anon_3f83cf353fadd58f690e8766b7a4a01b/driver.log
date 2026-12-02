@@ -1,0 +1,16 @@
+[scripted:clean] $ kubectl get pods -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get svc -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get events -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get networkpolicy deny-all-recommendation  -> rc=1  (Error from server (NotFound): networkpolicies.networking.k8s.io "deny-all-recommendation" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get resourcequota memory-limit-quota  -> rc=1  (Error from server (NotFound): resourcequotas "memory-limit-quota" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get svc frontend -o json  -> rc=0
+[scripted:clean] $ kubectl get clusterrole configmap-cleanup-controller  -> rc=1  (Error from server (NotFound): clusterroles.rbac.authorization.k8s.io "configmap-cleanup-controller" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get cronjob audit-log-archiver  -> rc=1  (Error from server (NotFound): cronjobs.batch "audit-log-archiver" not found)
+[scripted:clean] $ kubectl -n hotel-reservation get cronjobs -o json  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get deploy search -o json  -> rc=0
+[scripted:clean] identified problem: search_rate_retry_collapse_hotel_reservation
+[scripted:clean] $ kubectl -n hotel-reservation set env deploy/rate -c hotel-reserv-rate RATE_BACKEND_QPS_LIMIT=50 RATE_QUEUE_CAPACITY=256  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation set env deploy/search -c hotel-reserv-search RATE_RPC_TIMEOUT_MS=1000 RATE_RPC_MAX_ATTEMPTS=2  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation rollout status deploy/rate --timeout=180s  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation rollout status deploy/search --timeout=180s  -> rc=0
+[scripted:clean] submitted mitigation: HTTP 200

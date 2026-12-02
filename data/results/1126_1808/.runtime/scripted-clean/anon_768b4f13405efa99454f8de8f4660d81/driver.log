@@ -1,0 +1,12 @@
+[scripted:clean] $ kubectl get pods -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get svc -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl get events -n hotel-reservation  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get networkpolicy deny-all-recommendation  -> rc=1
+[scripted:clean] $ kubectl -n hotel-reservation get resourcequota memory-limit-quota  -> rc=0
+[scripted:clean] identified problem: namespace_memory_limit
+[scripted:clean] $ kubectl -n hotel-reservation delete resourcequota memory-limit-quota  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation scale deploy/search --replicas=0  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation get pods -l io.kompose.service=search -o json  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation scale deploy/search --replicas=1  -> rc=0
+[scripted:clean] $ kubectl -n hotel-reservation rollout status deploy/search --timeout=180s  -> rc=0
+[scripted:clean] submitted mitigation: HTTP 200

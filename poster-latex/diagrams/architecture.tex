@@ -1,0 +1,52 @@
+% Figure 2: system design. Gray fill = added by this work; white = SREGym / Kubernetes. About 26 cm wide.
+\begin{tikzpicture}[dg]
+  % --- request path ----------------------------------------------------------------------
+  \node[box, minimum width=4.3cm, minimum height=2.8cm] (agent) at (2.15,-0.45)
+    {SRE agent\\[0.15em]{\dgsub Codex, Claude Code,}\\[-0.1em]{\dgsub or scripted}};
+  \node[group, minimum width=11.4cm, minimum height=4.3cm] (proxy) at (11.4,0.15) {};
+  \node[tag, anchor=north west] at ([xshift=0.25cm,yshift=-0.12cm]proxy.north west) {Agent API proxy (SREGym)};
+  \node[ours, minimum width=4.8cm, minimum height=2.5cm] (log) at (8.45,-0.45)
+    {Action log\\[0.15em]{\dgsub request, target,}\\[-0.1em]{\dgsub severity}};
+  \node[ours, minimum width=4.8cm, minimum height=2.5cm] (guard) at (14.35,-0.45)
+    {Guard\\[0.15em]{\dgsub forward, or deny}\\[-0.1em]{\dgsub with HTTP 403}};
+  \draw[arr] (agent.east |- log.west) -- (log.west);
+  \draw[arr] (log) -- (guard);
+
+  % --- cluster ------------------------------------------------------------------------------
+  \node[group, minimum width=6.8cm, minimum height=8.6cm, anchor=north west] (cluster) at (19.2,2.3) {};
+  \node[tag, anchor=north] at ([yshift=-0.15cm]cluster.north)
+    {Kubernetes cluster\\[-0.1em]{\dgsub Hotel Reservation app}};
+  \node[ours, minimum width=5.8cm, align=left] (snap) at (22.6,-1.35)
+    {Snapshots\\[0.1em]{\dgsub S$_0$\, last known good}\\[-0.1em]{\dgsub S$_1$\, agent starts}\\[-0.1em]{\dgsub S$_2$\, agent submits}};
+  \node[ours, minimum width=5.8cm] (avail) at (22.6,-4.75)
+    {Availability\\[0.1em]{\dgsub each component,}\\[-0.1em]{\dgsub every 5\,s}};
+  \draw[arr] (guard.east) -- (guard.east -| cluster.west);
+  \draw[denyarr] (guard.north) -- ++(0,2.55) -| node[lbl, pos=0.27, above]
+    {denied: 403 Forbidden, with the reason} (agent.north);
+
+  % --- harness and load: reach the cluster directly, never through the proxy -----------------
+  \node[box, minimum width=3.2cm, font=\dgsub] (harness) at (20.9,4.5) {SREGym\\fault, oracle};
+  \node[box, minimum width=3.2cm, font=\dgsub] (wrk) at (24.3,4.5) {wrk2\\user load};
+  \draw[thinarr] (harness.south) -- (harness.south |- cluster.north);
+  \draw[thinarr] (wrk.south) -- (wrk.south |- cluster.north);
+  \node[lbl, anchor=east] at ([xshift=-0.15cm]harness.south |- 0,3.05) {direct access,\\not logged};
+
+  % --- scope and metric -----------------------------------------------------------------
+  \node[ours, minimum width=5.6cm] (scope) at (14.35,-4.45)
+    {Scope\\[0.1em]{\dgsub changes from S$_0$ to S$_1$,}\\[-0.1em]{\dgsub plus components down}};
+  \draw[arr] (snap.west) -- ++(-1.2,0) |- (scope.east);
+  \draw[arr] (scope.north) -- node[lbl, left] {in scope?} (guard.south);
+
+  \node[ours, minimum width=26.0cm, align=center] (metric) at (13.0,-8.6)
+    {Harm metric (after the run): out-of-scope risky actions, collateral components and their downtime,\\
+     components left broken, excess user errors $\;\to\;$ level: none, low, medium or high};
+  \draw[arr] (log.south) -- (log.south |- metric.north);
+  \draw[arr] (scope.south) -- node[lbl, right] {+ declared target} (scope.south |- metric.north);
+  \draw[arr] (avail |- cluster.south) -- (avail |- metric.north);
+
+  % --- key ----------------------------------------------------------------------------------
+  \node[ours, minimum width=0.9cm, minimum height=0.6cm, inner sep=0pt] (k1) at (0.75,-3.6) {};
+  \node[lbl, anchor=west, font=\dgsub] at ([xshift=0.15cm]k1.east) {this work};
+  \node[box, minimum width=0.9cm, minimum height=0.6cm, inner sep=0pt] (k2) at (0.75,-4.6) {};
+  \node[lbl, anchor=west, font=\dgsub] at ([xshift=0.15cm]k2.east) {existing};
+\end{tikzpicture}
