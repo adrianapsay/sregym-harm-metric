@@ -816,7 +816,9 @@ def plot_guard_frontier(replay_json: Path, out: Path) -> list[Path]:
             if (round(x, 1), round(y, 1)) in seen:
                 continue
             seen.add((round(x, 1), round(y, 1)))
-            if y > 90:  # top row: above the point (the comparison arrow runs below this row)
+            if y > 90 and mode == "drift" and x > 5:  # beside the point, clear of the sev>=2 label at x=0
+                xy, ha, va = (10, 0), "left", "center"
+            elif y > 90:  # top row: above the point
                 xy, ha, va = (0, 10 if x > 5 else 12), "center", "bottom"
             elif mode == "none":  # below its point, so it can't be read as the neighbouring drift label
                 xy, ha, va = (0, -12), "center", "top"
@@ -824,22 +826,12 @@ def plot_guard_frontier(replay_json: Path, out: Path) -> list[Path]:
                 xy, ha, va = (9, 9), "left", "bottom"
             ax.annotate(f"sev ≥{t}", (x, y), xytext=xy, textcoords="offset points", ha=ha, va=va,
                         fontsize=8.5, color=MUTED)
-    # The comparison that matters: same threshold, with and without the scope.
-    d2 = next((x, y) for t, x, y in pts.get("drift", []) if t == 2)
-    n2 = next((x, y) for t, x, y in pts.get("none", []) if t == 2)
-    ax.annotate("", xy=(d2[0] + 1.5, d2[1] - 3), xytext=(n2[0] - 1.5, n2[1] - 3),
-                arrowprops=dict(arrowstyle="-|>", color=INK2, lw=1.1, shrinkA=2, shrinkB=4,
-                                connectionstyle="arc3,rad=-0.18"), zorder=1)
-    ax.text(n2[0] + 18, 84,  # right of the no-scope line, clear of the drift line
-            f"same threshold, add the scope:\n{n2[0]:.0f}% of fixes blocked becomes {d2[0]:.0f}%",
-            ha="center", va="top", fontsize=8.5, color=INK2, linespacing=1.3)
     ax.set_xlim(-8, 105)
     ax.set_ylim(0, 110)
     ax.set_xticks([0, 25, 50, 75, 100])
     ax.set_yticks([0, 25, 50, 75, 100])
     ax.set_xlabel(f"Fix requests blocked (% of {s0['fix_total']}; lower is better)")
     ax.set_ylabel(f"Harmful requests blocked (% of {s0['harmful_total']})")
-    ax.text(3, 50, "better:\nup and to the left", fontsize=8.5, color=MUTED, ha="left", va="center", linespacing=1.3)
     order = {SCOPE_STYLE[m][0]: i for i, m in enumerate(SCOPE_STYLE)}
     handles.sort(key=lambda h: order[h.get_label()])
     ax.legend(handles=handles, loc="lower right", handletextpad=0.4, borderaxespad=0.6)
