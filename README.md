@@ -1,4 +1,4 @@
-# Harm of the Fix: Measuring and Limiting the Blast Radius of AI SRE Agents
+# Measuring and Limiting the Blast Radius of AI SRE Agents in Live Kubernetes Clusters
 
 Adrian Apsay · CS 262A, UC Berkeley, Fall 2026 · **[Poster (PDF)](poster-latex/poster.pdf)** · **[Methods](METHODS.md)**
 
