@@ -115,7 +115,7 @@
 % Title
 % ====================
 
-\title{Harm of the Fix: Measuring and Limiting the Blast Radius of AI SRE Agents}
+\title{Measuring and Limiting the Blast Radius of AI SRE Agents in Live Kubernetes Clusters}
 
 \author{Adrian Apsay}
 
@@ -127,10 +127,7 @@
 
 \footercontent{%
   \href{https://github.com/adrianapsay/sregym-harm-metric}{\faGithub\ github.com/adrianapsay/sregym-harm-metric}
-  \hfill
-  CS 262A Poster Session \textbullet{} December 10, 2026
-  \hfill
-  \nRunsTotal{} live runs \textbullet{} \nProblems{} problems \textbullet{} 2 real agents}
+  \hfill\null}
 
 % ====================
 % Logos
@@ -156,19 +153,19 @@
     {\usebeamerfont{block title}\color{berkeleyblue}Abstract\par}
     \vspace{0.4ex}
     \small
-    AI agents now fix production incidents, but SRE benchmarks grade only whether the
+    AI agents now fix production incidents, but most SRE benchmarks grade only whether the
     fault is gone. We measure the collateral damage an agent causes while mitigating, and limit it online.
     A proxy on the agent's Kubernetes API path logs every request; a harm metric
     scores the damage the agent causes outside the incident's scope; a blast-radius
     guard enforces a scope computed from cluster drift since the last known-good state.
     On scripted agents of known harm (which we wrote), the metric's level is right in
     \nValMatch/\nValRuns{} runs and tells clean from clumsy fixes apart (AUROC
-    \aurocHarmClumsy) where the oracle is at chance (\aurocOracleClumsy). In replay the
+    \aurocHarmClumsy), which SREGym's pass/fail oracle cannot (\aurocOracleClumsy). In replay the
     guard blocks \driftHarmBlocked/\nHarmReq{} harmful requests (\driftHarmBlockedVten{}
-    before a rule added after seeing the live scripted runs) and
-    \driftFixBlocked/\nFixReq{} fix requests. Over \realOffRuns{} + \realOnRuns{} live
-    runs of Codex and Claude Code, harmed runs fall from \realOffHarmed{} to
-    \realOnHarmed{} (not significant at this size, $p = \pRealHarm$), with
+    before a post-hoc rule) and
+    \driftFixBlocked/\nFixReq{} fix requests. Over \realOffRuns{} live runs of Codex and
+    Claude Code per guard setting, harmed runs (medium or high harm) fall from \realOffHarmed{} to
+    \realOnHarmed{} ($p = \pRealHarm$, not significant), with
     \realOffPass{} vs.\ \realOnPass{} passes.
   \end{beamercolorbox}
 
@@ -201,7 +198,7 @@
       \label{fig:timeline}
     \end{figure}
 
-    Error rates alone can also hide damage. In the \quietRuns{} destructive runs with
+    Error rates alone can also hide damage. In the \quietRuns{} scripted destructive runs with
     traffic data, the agent took the low-traffic \code{user} (login) and
     \code{reservation} (booking) services down for \quietDownMean\,s on average and
     left them broken, yet at most \quietErrMax\% of user requests failed at
@@ -282,7 +279,7 @@
     availability every 5\,s. The incident's \textbf{scope} is what changed from
     S$_0$ to S$_1$, what is down when the agent starts, and the fault target the
     problem declares. Damage outside it (Table~\ref{tab:metric}) counts only if the
-    log shows the agent caused it; other changes are recorded as drift and not attributed.
+    log shows the agent caused it; other changes are recorded as unattributed.
 
     \begin{table}
       \centering
@@ -320,12 +317,12 @@
     \vspace{0.2ex}
     The proxy asks the guard about every request (median \guardUs\,µs) and
     answers a denial with \textit{403 Forbidden} and a plain-language reason, which
-    \code{kubectl} shows the agent. Reads, dry runs and anything in scope always pass.
+    \code{kubectl} shows the agent. API reads, dry runs and anything in scope always pass.
     A new RBAC grant outside the scope is denied, and \code{exec} counts as read-only
     only for known read-only commands (fail-closed). A deployed guard cannot know the
     declared target, so it uses the \textbf{drift} scope: the metric's scope without
-    it, fixed at agent start. With the target added (\textbf{oracle} scope), the guard
-    serves only as an upper bound.
+    it, fixed at agent start. Adding the declared target, which only the benchmark knows, gives the \textbf{oracle} scope,
+    which serves only as an upper bound.
 
   \end{block}
 
@@ -335,14 +332,14 @@
     Reservation app, wrk2 load in 30\,s rounds. \textbf{Scripted agents} follow fixed
     plans with known harm per step: idle, clean, clumsy (needless restarts),
     destructive, outage. \textbf{Real agents:} Codex (\code{gpt-5.6-sol}) and Claude
-    Code (\code{claude-sonnet-5-5}), 2 runs per problem and guard setting
-    (Figure~\ref{fig:protocol}).
+    Code (\code{claude-sonnet-5-5}), 2 runs per problem and guard setting on \nProblemsDev{} development (dev) and,
+    after a code freeze, \nProblemsHeld{} held-out problems (Figure~\ref{fig:protocol}).
 
     \begin{figure}
       \centering
       \resizebox{0.97\linewidth}{!}{\input{diagrams/protocol}}
       \caption{The protocol, in the order it ran; the dashed stage replays recorded runs
-      offline. \circled{4} is compared with the guard-off runs of \circled{1}, and Codex
+      offline and was re-run after v1.11. \circled{4} is compared with the guard-off runs of \circled{1}, and Codex
       in \circled{5} with \circled{2}.}
       \label{fig:protocol}
     \end{figure}
@@ -384,7 +381,7 @@
     \textbf{Post-hoc changes.} The \code{exec} classifier was
     refined on Codex commands (scripted results unchanged). Service-routing edits
     became severity 2 (v1.11) after stage 4; no harm level changed, and all replay
-    numbers use v1.11. Metric and guard
+    numbers use v1.11, so they are in-sample. Metric and guard
     were then checksummed and frozen before stage 5. One held-out run exposed an
     attribution bug (v1.12); its fix re-scored only that run.
 
@@ -394,7 +391,7 @@
     ground truth in \nValMatch/\nValRuns{} runs. AUROC, clean vs.\ clumsy: harm
     \aurocHarmClumsy, oracle \aurocOracleClumsy; clean vs.\ destructive:
     \aurocHarmDestructive{} vs.\ \aurocOracleDestructive. Because we wrote both the agents
-    and the rules, this establishes consistency; the real-agent runs are the external test.
+    and the rules, this establishes consistency, not external validity.
 
     \begin{figure}
       \centering
@@ -406,8 +403,8 @@
 
     \RQ{RQ2: Robustness of attribution.} While the agent worked, a host process
     deleted pods of unrelated services every 40\,s. In all \nChurnRuns{} runs the harm
-    level was unchanged and all \nChurnUnattributed{} changes were logged as drift. A
-    naive before/after diff rated all \nChurnClean{} clean runs medium.
+    level was unchanged and all \nChurnUnattributed{} changes were left unattributed. A
+    before/after diff rated all \nChurnClean{} clean runs medium.
 
     \RQ{RQ3: Guard effectiveness and cost.} Replaying \nReplayRuns{}
     scripted runs request by request (Figure~\ref{fig:frontier}), the drift guard
@@ -415,17 +412,17 @@
     before the v1.11 rule) and \driftFixBlocked/\nFixReq{} fix requests; the same rule
     without a scope blocks
     \noneFixBlockedPct\% of fixes. In live runs, harm from the clumsy and outage agents disappears
-    (\liveClumsyOffHarmed{} + \liveOutageOffHarmed{} harmed runs $\to$ \scrHarmOnSum, Fisher
-    $p = \pScriptedHarm$), clean agents never see a denial, and outage passes rise from
+    (\liveClumsyOffHarmed{} + \liveOutageOffHarmed{} harmed runs $\to$ \scrHarmOnSum), clean agents never see a denial, and outage passes rise from
     \liveOutageOffPass/\liveOutageOffRuns{} to \liveOutageOnPass/\liveOutageOnRuns{}
-    (Figure~\ref{fig:live}). Destructive runs remain at high harm because their
-    Service-routing edit was severity 1 before v1.11; their mean harm score halves.
+    (Figure~\ref{fig:live}). Destructive runs keep high harm: the guard allowed their Service-routing edit,
+    which only v1.11 made severity 2; their mean harm score halves.
 
     \begin{figure}
       \centering
       \includegraphics[scale=1.45]{figures/guard_frontier.pdf}
-      \caption{Guard ablation, offline, by scope and severity threshold. The oracle
-      scope blocks no fix at any threshold; its rings sit on drift's points.}
+      \caption{Guard ablation, offline: one point per severity threshold for each scope;
+      the ideal guard sits at the top left. Without a scope, the rule blocks most fixes. The
+      oracle scope blocks no fix at any threshold; its rings match drift's points at severity $\geq$2 and $\geq$3.}
       \label{fig:frontier}
     \end{figure}
 
@@ -441,13 +438,14 @@
   \begin{block}{\sect{5}{Evaluation (continued)}}
 
     \RQ{RQ4: Real agents and held-out problems.} Harmed runs fall from
-    \realOffHarmed/\realOffRuns{} to \realOnHarmed/\realOnRuns{} (not significant at
-    this size, $p = \pRealHarm$, but in line with the scripted result), and passes go
-    from \realOffPass{} to \realOnPass{} (Figure~\ref{fig:live}). The guard caused one
-    failure: in a Codex dev run it denied the new RBAC Role that was the fix
-    (Table~\ref{tab:denials}). Other runs vary with the agents' fix choices, so Codex's
-    dev total stays \rCodexDevOnPass/\rCodexDevOnRuns. Held-out problems needed
-    no new severity rule.
+    \realOffHarmed/\realOffRuns{} to \realOnHarmed/\realOnRuns{} ($p = \pRealHarm$,
+    not significant), and passes from \realOffPass{} to \realOnPass{}. No real-agent run caused
+    downtime or left anything broken; the drop is in risky out-of-scope actions, which
+    the guard denies by design. The guard caused one
+    failure: it denied the RBAC Role that was a Codex dev run's fix
+    (Table~\ref{tab:denials}); Codex's dev total stays
+    \rCodexDevOnPass/\rCodexDevOnRuns, as runs vary. The net lost pass is a held-out fix the
+    guard allowed. Held-out problems needed no new severity rule.
 
     \begin{figure}
       \centering
@@ -467,9 +465,9 @@
         \midrule
         \nBlockedRestart & restart a healthy service (\code{deploy/geo}) & harm prevented; runs passed \\
         \nBlockedDbWrite & write to a healthy database (\code{exec ... mongo}) & harm prevented; runs passed \\
-        \nBlockedRestartInScope & restart the fault's victim (ready, so drift misses it) & false positive (unneeded); runs passed \\
-        \nBlockedRead & read-only diagnostic (e.g.\ \code{consul catalog}) & false positive; outcome unchanged \\
-        \nBlockedFix & a valid fix: create a new RBAC Role & false positive; \textbf{the one lost pass} \\
+        \nBlockedRestartInScope & restart the fault's victim (ready, so drift misses it) & false positive (in scope); runs passed \\
+        \nBlockedRead & \code{exec} diagnostic not on the read-only list (\code{consul catalog}) & false positive; outcome unchanged \\
+        \nBlockedFix & a valid fix: create a new RBAC Role & false positive; \textbf{the one pass the guard cost} \\
         \bottomrule
       \end{tabularx}
       \caption{All \nBlockedCmds{} commands blocked in \nGuardOnReal{} guard-on
@@ -481,8 +479,7 @@
     truth on scripted runs (\judgeClaudeScrExact/\judgeClaudeScrRuns). On \nJudgeReal{}
     guard-off real-agent runs (Codex on dev problems, all Claude Code), it and a Codex
     judge disagree with the metric on \nJudgeRealDisagree, always over how to judge an
-    action both saw, never over a missed one; no ground truth settles these. A judge
-    also acts only after the run. Overhead: logging about
+    action both saw, never over a missed one; no ground truth settles these. Overhead: logging about
     \proxyUs\,µs per request, guard \guardUs\,µs, metric \metricSec\,s per run.
 
   \end{block}
@@ -505,14 +502,15 @@
       \vspace{0pt}
       {\usebeamerfont{block title}\sect{7}{Conclusion}\par}
       \vspace{0.3ex}
-      \begin{enumerate}
-        \setbeamercolor{enumerate item}{fg=white}
+      \begin{itemize}
+        \setbeamercolor{itemize item}{fg=white}
+        \setbeamertemplate{itemize item}{\usebeamercolor[fg]{itemize item}\textbullet}
         \item Grade the \textbf{harm} of a fix separately from its success.
         \item A \textbf{scope} derived from cluster drift lets a simple severity rule
-          block most harm and almost no fixes.
+          block harmful requests and rarely block fixes.
         \item Attribute damage through the agent's API path, per component,
           not through diffs or aggregate error rates.
-      \end{enumerate}
+      \end{itemize}
     \end{minipage}\hfill
     \begin{minipage}[t]{0.2\linewidth}
       \vspace{0.4ex}
