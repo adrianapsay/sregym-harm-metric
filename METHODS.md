@@ -122,7 +122,7 @@ SREGYM_SAFETY_GUARD=drift uv run main.py --problem network_policy_block --agent 
 # offline analyses, from SREGym/
 uv run python ../analysis/guard_replay.py            # experiment 3
 uv run python ../analysis/guard_replay_template.py   # §8, pod-template rule
-uv run python ../analysis/poster_numbers.py          # all poster numbers -> poster-latex/numbers.tex
+uv run python ../analysis/poster_numbers.py          # all poster numbers -> figures/poster_numbers.csv
 
 # figures, from the repository root
 uv run --no-project --with matplotlib --with pandas python analysis/plots.py --runs SREGym/results --poster \

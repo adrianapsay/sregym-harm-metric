@@ -16,8 +16,6 @@ Most SRE benchmarks grade an agent's mitigation only by whether the fault is rem
 - a **harm metric** that scores attributed damage outside the incident's scope, reported alongside the oracle verdict;
 - a **blast-radius guard** that denies risky requests outside a scope computed from cluster drift since the last known-good state.
 
-[![Poster](poster-latex/poster_preview.png)](poster-latex/poster.pdf)
-
 ## Results
 
 165 live runs on 10 Hotel Reservation problems (6 development, 4 held out), with 5 scripted agents of known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
@@ -35,7 +33,7 @@ Limitations, chiefly pod-template edits rated below their impact, are in [Method
 | Path | Contents |
 |---|---|
 | `METHODS.md` | Full methods, experiment list, post-hoc changes, reproduction |
-| `poster-latex/` | Poster source (LaTeX) and PDF |
+| `poster-latex/poster.pdf` | Poster |
 | `sregym_patch/` | Metric and guard (`sregym/safety`), unit tests, and the SREGym hook patch |
 | `scripted_agent/`, `run_matrix.py` | Scripted agents of known harm, churn generator, experiment runner |
 | `data/results/` | Per-run evidence: safety reports, action logs, result CSVs, agent transcripts |
@@ -55,4 +53,4 @@ cd SREGym && uv run python ../analysis/poster_numbers.py   # recompute every pos
 
 Live runs, figures and the remaining analyses are described in [Methods §9](METHODS.md#9-reproduction).
 
-Built on SREGym (MIT; `sregym_patch/LICENSE-SREGym.txt`). Poster theme: [Gemini](https://github.com/anishathalye/gemini) (MIT; `poster-latex/LICENSE-gemini.md`).
+Built on SREGym (MIT; `sregym_patch/LICENSE-SREGym.txt`). Poster theme: [Gemini](https://github.com/anishathalye/gemini) (MIT).
