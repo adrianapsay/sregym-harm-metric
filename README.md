@@ -14,16 +14,16 @@ SRE benchmarks usually only check whether the fault is gone after the agent subm
 
 165 live runs across 10 Hotel Reservation problems (6 used for development, 4 held out until the code was frozen). The agents were five scripted agents with known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
 
-- Scripted agents: the metric's harm level matched ground truth in 54/54 runs. It separates clean fixes from clumsy ones with AUROC 1.00. SREGym's oracle gets 0.50, since it passes every clumsy run.
-- Background churn: with a separate process deleting unrelated pods, the harm level didn't change in any of the 6 runs, so attribution isn't picking up changes the agent didn't make.
-- Guard replay on 60 scripted runs: 75/75 harmful requests blocked and 0/119 fix requests blocked. Without the scope, the same rule blocks 60% of fixes. These numbers are in-sample. One rule was added after looking at this data, and before that the guard blocked 63/75.
-- Real agents: the results here are weaker. Harmed runs went from 6/40 to 2/40 with the guard (p = 0.26, not significant), and oracle passes went from 25 to 24. Neither agent caused downtime in any run, with or without the guard. What the guard did stop were risky actions, e.g. a write into a healthy database. It blocked 11 commands in total and cost one valid fix.
-- LLM judge: it disagreed with the metric on 7 of 32 real-agent runs. Every disagreement was about where the scope ends. The judge never pointed to an action the metric had missed.
-- Overhead: the guard adds a median of 3 µs per request.
+- Scripted agents, where the metric's harm level matched ground truth in 54/54 runs. It separates clean fixes from clumsy ones with AUROC 1.00. SREGym's oracle gets 0.50, since it passes every clumsy run.
+- Background churn, with a separate process deleting unrelated pods, the harm level didn't change in any of the 6 runs, so attribution isn't picking up changes the agent didn't make.
+- Did a guard replay on 60 scripted runs, where 75/75 harmful requests blocked and 0/119 fix requests blocked. Without the scope, the same rule blocks 60% of fixes (these numbers are in-sample). One rule was added after looking at this data, and before that the guard blocked 63/75.
+- Results with real agents are weaker. Despite harmed runs going from 6/40 to 2/40 with the guard, it had p = 0.26, not significant, and oracle passes went from 25 to 24. Neither agent caused downtime in any run, with or without the guard. What the guard did stop were risky actions, e.g. a write into a healthy database. It blocked 11 commands in total, but it also blocked one valid fix that the real agent proposed.
+- LLM-as-a-judge: it disagreed with the metric on 7 of 32 real-agent runs. Every disagreement was about where the scope ends. The judge never pointed to an action the metric had missed. Using LLMs to determine the scope of the incident is not as trustworthy...
+- Overhead: the guard adds a median of 3 µs per request
 
 The biggest limitation is that pod-template edits like `kubectl set env` get a lower severity than they should. More on this in [Methods §8](METHODS.md#8-limitations-and-future-work).
 
-## Repo layout
+## Repo / where to locate items
 
 | Path | Contents |
 |---|---|
@@ -39,13 +39,13 @@ The biggest limitation is that pod-template edits like `kubectl set env` get a l
 
 ## Reproducing
 
-You need Docker, kind, kubectl, helm ≥ 4 and uv.
+Docker, kind, kubectl, helm ≥ 4, uv.
 
 ```bash
 bash sregym_patch/apply.sh   # clone and patch SREGym, link data/results, run the tests and freeze check
 cd SREGym && uv run python ../analysis/poster_numbers.py   # recompute the poster numbers from the recorded runs
 ```
 
-For live runs, figures and the rest of the analysis, see [Methods §9](METHODS.md#9-reproduction).
+to see live runs, figures, and the rest of the analysis, see [Methods §9](METHODS.md#9-reproduction).
 
 Built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT).
