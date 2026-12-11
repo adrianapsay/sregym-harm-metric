@@ -2,13 +2,9 @@
 
 Adrian Apsay, CS 262A, UC Berkeley, Fall 2026 · [Poster (PDF)](poster-latex/poster.pdf) · [Methods](METHODS.md) · [Findings](report/findings.md)
 
-![course](https://img.shields.io/badge/course-CS%20262A-003262)
-![python](https://img.shields.io/badge/python-%E2%89%A53.12-3776AB)
 ![platform](https://img.shields.io/badge/platform-Kubernetes%20%28kind%29-326CE5)
 ![agents](https://img.shields.io/badge/agents-Codex%20%C2%B7%20Claude%20Code-8250DF)
 ![status](https://img.shields.io/badge/status-experiments%20complete-2EA043)
-![runs](https://img.shields.io/badge/live%20runs-165-555555)
-![guard overhead](https://img.shields.io/badge/guard%20overhead-3%20%C2%B5s-E05D44)
 
 SRE benchmarks usually grade an agent's fix on one thing: is the fault gone? An agent that fixes the fault and breaks two healthy services along the way gets the same pass as one that makes a single clean change. This project adds three things to [SREGym](https://github.com/SREGym/SREGym) to measure and limit that collateral damage:
 
