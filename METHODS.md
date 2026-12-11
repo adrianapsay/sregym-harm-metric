@@ -101,11 +101,12 @@ The story behind each change is in `report/findings.md`.
 
 ## 8. Limitations and future work
 
-- Pod-template edits (like `kubectl set env`) are rated low-risk even though they replace every pod. Both harmed runs left with the guard on came from these. Rating them higher would block a needed fix on one problem, so the scope needs to also see components that are degraded, not just down.
-- The guard blocked some harmless commands, and one valid fix (a new RBAC Role).
-- One app, 10 problems, 1–2 runs per setting, on a laptop. We wrote the scripted agents, so their results show the metric is consistent, not that it holds up in the real world, and real-agent runs have no ground truth for harm.
-- No real agent caused downtime, with or without the guard. So the real-agent results show the guard enforces its rule cheaply, not that it improves outcomes.
-- Agents whose commands don't go through the proxy aren't covered.
+- Some risky edits slip through. Changing a workload's settings (like `kubectl set env`) restarts all its pods but is rated low-risk. Next step: a scope that also notices slow or failing services, not just ones that are down.
+- The guard makes mistakes. It blocked some harmless commands and one valid fix.
+- The evidence is small. One app, 10 problems, a few runs each, on a laptop.
+- The scripted results are self-checked. We wrote those agents, so they show the metric is consistent, not that it's right in general.
+- Real agents never caused an outage, so we can't show the guard improves outcomes, only that it enforces its rule.
+- Agents that bypass the proxy aren't covered.
 
 ## 9. Reproduction
 
