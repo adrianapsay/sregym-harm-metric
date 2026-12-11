@@ -1,12 +1,6 @@
 # Measuring and Limiting the Blast Radius of AI SRE Agents in Live Kubernetes Clusters
 
-Adrian Apsay, CS 262A, UC Berkeley, Fall 2026
-
 [Poster (PDF)](poster-latex/poster.pdf) | [Methods](METHODS.md) | [Findings](report/findings.md)
-
-![platform](https://img.shields.io/badge/platform-Kubernetes%20%28kind%29-326CE5)
-![agents](https://img.shields.io/badge/agents-Codex%20%C2%B7%20Claude%20Code-8250DF)
-![status](https://img.shields.io/badge/status-experiments%20complete-2EA043)
 
 SRE benchmarks usually only check whether the fault is gone after the agent submits. An agent that fixes the fault but breaks two healthy services along the way gets the same pass as one that makes a single clean change. This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit that collateral damage:
 
