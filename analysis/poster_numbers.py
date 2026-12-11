@@ -9,7 +9,7 @@ Writes:
 
 Sources: figures/runs_table.csv (metric v1.12, one row per run), figures/guard_replay.json,
 figures/guard_replay_template.json, figures/sensitivity.json, figures/judge_summary_*.json,
-runs/heldout_validation/HELDOUT.txt, the action logs (for blocked commands) and report/findings.md F8
+runs/heldout_validation/HELDOUT.txt, the action logs (for blocked commands) and report/findings.md §9
 (the proxy-overhead microbenchmark, the only number not recomputed here). The guard's per-request
 decision time is measured here, over every recorded request.
 
@@ -248,7 +248,7 @@ def main() -> None:
     put("noneFixBlockedPct", round(s_none2["fix_blocked_pct"]), "figures/guard_replay.json none/t2")
     put("noneRunsFixBlocked", s_none2["scripted_runs_fix_blocked"], "figures/guard_replay.json none/t2")
     put("noneHarmBlocked", s_none2["harmful_denied"], "figures/guard_replay.json none/t2")
-    put("driftHarmBlockedVten", 63, "report/findings.md F18: drift/t2 under the v1.10 classifier, before the post-hoc Service-routing rule")
+    put("driftHarmBlockedVten", 63, "report/findings.md §5: drift/t2 under the v1.10 classifier, before the post-hoc Service-routing rule")
 
     # Live scripted (F20) and live real (F21-F23)
     live_rows = []
@@ -378,8 +378,8 @@ def main() -> None:
         + (jx["real_agents"]["runs"] - jx["real_agents"]["harm_agree"]), "real-agent transcripts where judge and metric disagree on harm yes/no")
 
     # Overhead
-    put("proxyUs", 50, "report/findings.md F8 (microbenchmark, 5,000 requests)")
-    put("metricSec", "0.2", "report/findings.md F8 (metric computation per run)")
+    put("proxyUs", 50, "report/findings.md §9 (microbenchmark, 5,000 requests)")
+    put("metricSec", "0.2", "report/findings.md §9 (metric computation per run)")
     us, n = guard_decision_us(d)
     put("guardUs", us, f"measured here: median guard.decide() time over {n} recorded requests", ".0f")
     put("guardNreq", f"{n:,}".replace(",", "{,}"), "count of requests timed")

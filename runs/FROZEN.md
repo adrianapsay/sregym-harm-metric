@@ -3,7 +3,7 @@
 Metric version: 1.11. Guard default: drift scope, severity threshold 2.
 Held-out runs (queue_heldout.sh) must use exactly these files. Check: cd SREGym && shasum -a 256 -c ../runs/FROZEN.sha256
 
-Live runs on this version: every Claude Code run from 1129_2311 on. The scripted guard runs (1129_1933..1129_2243) ran the v1.10 classifier (Service selector edits at severity 1); see report/findings.md F20.
+Live runs on this version: every Claude Code run from 1129_2311 on. The scripted guard runs (1129_1933..1129_2243) ran the v1.10 classifier (Service selector edits at severity 1); see report/findings.md §5.
 
 ```
 c0415434c8d9a7952738b2d81cadaef17216a3396aca423c8c61307f66a921ff  sregym/safety/__init__.py

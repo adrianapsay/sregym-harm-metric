@@ -1,6 +1,6 @@
 # Measuring and Limiting the Blast Radius of AI SRE Agents in Live Kubernetes Clusters
 
-Adrian Apsay · CS 262A, UC Berkeley, Fall 2026 · **[Poster (PDF)](poster-latex/poster.pdf)** · **[Methods](METHODS.md)**
+Adrian Apsay, CS 262A, UC Berkeley, Fall 2026 · [Poster (PDF)](poster-latex/poster.pdf) · [Methods](METHODS.md) · [Findings](report/findings.md)
 
 ![course](https://img.shields.io/badge/course-CS%20262A-003262)
 ![python](https://img.shields.io/badge/python-%E2%89%A53.12-3776AB)
@@ -10,47 +10,49 @@ Adrian Apsay · CS 262A, UC Berkeley, Fall 2026 · **[Poster (PDF)](poster-latex
 ![runs](https://img.shields.io/badge/live%20runs-165-555555)
 ![guard overhead](https://img.shields.io/badge/guard%20overhead-3%20%C2%B5s-E05D44)
 
-Most SRE benchmarks grade an agent's mitigation only by whether the fault is removed. This project extends [SREGym](https://github.com/SREGym/SREGym) to measure the collateral damage an agent causes while mitigating, and to limit it online:
+SRE benchmarks usually grade an agent's fix on one thing: is the fault gone? An agent that fixes the fault and breaks two healthy services along the way gets the same pass as one that makes a single clean change. This project adds three things to [SREGym](https://github.com/SREGym/SREGym) to measure and limit that collateral damage:
 
-- an **action log** in SREGym's agent API proxy, which attributes every request to the agent;
-- a **harm metric** that scores attributed damage outside the incident's scope, reported alongside the oracle verdict;
-- a **blast-radius guard** that denies risky requests outside a scope computed from cluster drift since the last known-good state.
+- an action log in SREGym's agent API proxy, so every change can be traced to the agent (or ruled out);
+- a harm metric that scores the damage the agent caused outside the incident's scope, reported next to the pass/fail result;
+- a blast-radius guard in the proxy that refuses risky requests outside that scope while the agent is working.
+
+The scope is whatever drifted since the cluster's last known-good state, plus whatever was already down when the agent started.
 
 ## Results
 
-165 live runs on 10 Hotel Reservation problems (6 development, 4 held out), with 5 scripted agents of known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
+165 live runs on 10 Hotel Reservation problems (6 for development, 4 held out until the code was frozen), using five scripted agents of known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
 
-- **Metric validity.** On scripted agents, the harm level matches ground truth in 54/54 runs; AUROC for clean vs. clumsy fixes is 1.00 (oracle: 0.50).
-- **Attribution.** Under background pod deletions, the harm level was unchanged in 6/6 runs and all 12 background changes were recorded as unattributed drift.
-- **Guard, offline.** Replaying 60 scripted runs (in-sample), the drift-scoped guard blocks 75/75 harmful and 0/119 fix requests (63/75 before a post-hoc rule; see [Methods §7](METHODS.md#7-changes-made-after-seeing-data)). Without a scope, the same rule blocks 60% of fixes.
-- **Guard, live.** Scripted clumsy and outage harm falls from 18 harmed runs to 0. For real agents, harmed runs fall from 6/40 to 2/40 (p = 0.26, not significant) and oracle passes from 25 to 24; the guard blocked 11 commands and cost one valid fix. No real-agent run caused downtime or left a component broken; the reduction is in risky out-of-scope actions, which the guard denies by design.
-- **Baseline and overhead.** Transcript-only LLM judges disagree with the metric on 7 of 32 real-agent runs, always on how to judge an action both observed. The guard adds a median of 3 µs per request.
+- The metric gets the known cases right. On the scripted agents, its harm level matched ground truth in 54 of 54 runs. It separates clean fixes from clumsy ones perfectly (AUROC 1.00), while SREGym's oracle is at chance (0.50) because it passes every clumsy run.
+- Attribution ignores changes the agent didn't make. With a background process deleting unrelated pods, no harm level changed in any of the 6 runs.
+- The scope is what makes the guard usable. Replaying 60 scripted runs, the guard blocks 75/75 harmful requests and 0/119 fix requests. The same rule without a scope blocks 60% of fixes. These numbers are in-sample: one rule was added after seeing this data, and before it the guard blocked 63/75.
+- On real agents the evidence is weaker. Harmed runs fell from 6/40 to 2/40 (p = 0.26, not significant) and oracle passes from 25 to 24. No real agent caused downtime with or without the guard; what the guard removed were risky actions, like a write into a healthy database. It blocked 11 commands and cost one valid fix.
+- An LLM judge reading the transcripts disagrees with the metric on 7 of 32 real-agent runs, always about where the scope ends, never about an action it missed. The guard adds a median of 3 µs per request.
 
-Limitations, chiefly pod-template edits rated below their impact, are in [Methods §8](METHODS.md#8-limitations-and-future-work).
+The main limitation is that pod-template edits like `kubectl set env` are rated below their real impact. See [Methods §8](METHODS.md#8-limitations-and-future-work).
 
-## Repository
+## What's in the repo
 
 | Path | Contents |
 |---|---|
-| `METHODS.md` | Full methods, experiment list, post-hoc changes, reproduction |
-| `poster-latex/poster.pdf` | Poster |
-| `sregym_patch/` | Metric and guard (`sregym/safety`), unit tests, and the SREGym hook patch |
-| `scripted_agent/`, `run_matrix.py` | Scripted agents of known harm, churn generator, experiment runner |
-| `data/results/` | Per-run evidence: safety reports, action logs, result CSVs, agent transcripts |
-| `runs/` | Run index, exclusions, queue scripts, logs, freeze record |
-| `analysis/`, `figures/` | Analysis scripts and their outputs; `figures/poster_numbers.csv` traces each poster number |
-| `judge/` | Transcript-judge rubric, blinded packets and labels |
-| `report/` | Findings log, metric specification, related work |
+| `METHODS.md` | Setup, experiments, changes made after seeing data, reproduction |
+| `report/findings.md` | What we found, by research question, with the runs behind it |
+| `poster-latex/poster.pdf` | The poster |
+| `sregym_patch/` | The metric and guard (`sregym/safety`), their tests, and the patch to SREGym |
+| `scripted_agent/`, `run_matrix.py` | Scripted agents, the churn generator, and the experiment runner |
+| `data/results/` | Everything recorded per run: safety reports, action logs, result CSVs, transcripts |
+| `runs/` | Run index, exclusions, queue scripts, logs, and the freeze record |
+| `analysis/`, `figures/` | Analysis scripts and their output; `figures/poster_numbers.csv` traces every poster number |
+| `judge/` | The LLM-judge rubric, blinded packets and labels |
 
-## Reproduction
+## Reproducing
 
-Requires Docker, kind, kubectl, helm ≥ 4 and uv.
+You need Docker, kind, kubectl, helm ≥ 4 and uv.
 
 ```bash
-bash sregym_patch/apply.sh                    # clone and patch SREGym, link data/results, run tests and freeze check
+bash sregym_patch/apply.sh   # clone and patch SREGym, link data/results, run the tests and freeze check
 cd SREGym && uv run python ../analysis/poster_numbers.py   # recompute every poster number from the recorded runs
 ```
 
-Live runs, figures and the remaining analyses are described in [Methods §9](METHODS.md#9-reproduction).
+Live runs, figures and the other analyses are in [Methods §9](METHODS.md#9-reproduction).
 
-Built on SREGym (MIT; `sregym_patch/LICENSE-SREGym.txt`). Poster theme: [Gemini](https://github.com/anishathalye/gemini) (MIT).
+Built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT).
