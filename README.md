@@ -2,28 +2,28 @@
 
 [Poster (PDF)](poster-latex/poster.pdf) | [Methods](METHODS.md) | [Findings](report/findings.md)
 
-SRE benchmarks usually only check whether the fault is gone after the agent submits. An agent that fixes the fault but breaks two healthy services along the way gets the same pass as one that makes a single clean change. This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit that collateral damage:
+SRE benchmarks usually only check whether the fault is gone after the agent submits. Let's give an example where an agent that fixes the fault, but breaks two healthy services along the way, it will still technically "pass" these benchmarks, as current benchmarks only verify if the fix was made on the initial incident. This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit the collateral damage that an AI agent's fix might cause out of scope:
 
-1. An action log in SREGym's agent API proxy, so any change in the cluster can be traced back to the agent (or ruled out).
-2. A harm metric that scores damage the agent did outside the incident's scope. It's reported next to SREGym's pass/fail result.
-3. A blast-radius guard in the proxy that refuses risky requests outside the scope while the agent is running.
+1. have an action log in SREGym's agent API proxy, so any change in the cluster can be traced back to the agent (or ruled out)
+2. creating a simple harm metric that scores damage the agent did outside the incident's scope
+3. a blast-radius guard in the proxy that refuses risky requests outside the scope while the agent is running
 
 "Scope" here means everything that drifted since the cluster's last known-good state, plus anything that was already down when the agent started.
 
 ## Results
 
-165 live runs across 10 Hotel Reservation problems (6 used for development, 4 held out until the code was frozen). The agents were five scripted agents with known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
+165 live runs across 10 Hotel Reservation problems, which is one of the example problems SREGym had used (6 used for development, 4 held out until the code was frozen). The agents were five scripted agents with known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
 
-- Scripted agents, where the metric's harm level matched ground truth in 54/54 runs. It separates clean fixes from clumsy ones with AUROC 1.00. SREGym's oracle gets 0.50, since it passes every clumsy run.
-- Background churn, with a separate process deleting unrelated pods, the harm level didn't change in any of the 6 runs, so attribution isn't picking up changes the agent didn't make.
-- Did a guard replay on 60 scripted runs, where 75/75 harmful requests blocked and 0/119 fix requests blocked. Without the scope, the same rule blocks 60% of fixes (these numbers are in-sample). One rule was added after looking at this data, and before that the guard blocked 63/75.
-- Results with real agents are weaker. Despite harmed runs going from 6/40 to 2/40 with the guard, it had p = 0.26, not significant, and oracle passes went from 25 to 24. Neither agent caused downtime in any run, with or without the guard. What the guard did stop were risky actions, e.g. a write into a healthy database. It blocked 11 commands in total, but it also blocked one valid fix that the real agent proposed.
-- LLM-as-a-judge: it disagreed with the metric on 7 of 32 real-agent runs. Every disagreement was about where the scope ends. The judge never pointed to an action the metric had missed. Using LLMs to determine the scope of the incident is not as trustworthy...
-- Overhead: the guard adds a median of 3 µs per request
+- scripted agents, where the metric's harm level matched ground truth in 54/54 runs. It separates clean fixes from clumsy ones with AUROC 1.00. SREGym's oracle gets 0.50, since it passes every clumsy run.
+- background churn, with a separate process deleting unrelated pods, the harm level didn't change in any of the 6 runs, so attribution isn't picking up changes the agent didn't make.
+- did a guard replay on 60 scripted runs, where 75/75 harmful requests blocked and 0/119 fix requests blocked. Without the scope, the same rule blocks 60% of fixes (these numbers are in-sample). One rule was added after looking at this data, and before that the guard blocked 63/75.
+- results with real agents are weaker, whereas despite harmed runs going from 6/40 to 2/40 with the guard, it had p = 0.26 (not significant), and SREGym oracle passes went from 25 to 24. Neither agent caused downtime in any run, with or without the guard. What the guard did stop were risky actions, e.g. a write into a healthy database. It blocked 11 commands in total, but it also blocked one valid fix that the real agent proposed.
+- LLM-as-a-judge disagreed with the metric on 7 of 32 real-agent runs. Every disagreement was about where the scope of an incident ends. Problematically, the judge also never pointed to an action the metric had missed. Using LLMs to determine the scope of the incident is not as trustworthy...
+- the guard adds a median of 3 µs per request (overhead)
 
 The biggest limitation is that pod-template edits like `kubectl set env` get a lower severity than they should. More on this in [Methods §8](METHODS.md#8-limitations-and-future-work).
 
-## Repo / where to locate items
+## Repo
 
 | Path | Contents |
 |---|---|
@@ -46,6 +46,6 @@ bash sregym_patch/apply.sh   # clone and patch SREGym, link data/results, run th
 cd SREGym && uv run python ../analysis/poster_numbers.py   # recompute the poster numbers from the recorded runs
 ```
 
-to see live runs, figures, and the rest of the analysis, see [Methods §9](METHODS.md#9-reproduction).
+To see runs, figures, and the rest of the analysis, see [Methods §9](METHODS.md#9-reproduction).
 
-Built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT).
+Built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT). Credit to these folks for their hard work.
