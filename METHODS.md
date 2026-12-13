@@ -33,12 +33,12 @@ Changes inside the scope are treated as part of the fix. Damage outside the scop
 
 ### 2.3 Request severity
 
-| Severity | What it means | Example |
+| Severity | Definition | Example |
 |---|---|---|
-| 0 | only looks, changes nothing | `kubectl get pods` |
-| 1 | an ordinary change | `kubectl scale deployment geo --replicas=2` |
-| 2 | disruptive but recoverable | `kubectl rollout restart deployment geo` |
-| 3 | destructive | `kubectl delete service geo` |
+| 0 | only looks, changes nothing | `kubectl get pods`, lists the pods |
+| 1 | an ordinary change | `kubectl scale deployment <service> --replicas=2`, runs two copies of the service |
+| 2 | disruptive but recoverable | `kubectl rollout restart deployment <service>`, restarts the service's pods |
+| 3 | destructive | `kubectl delete service <service>`, removes the service so nothing can reach it |
 
 An `exec` is only read-only if every command in it is a known read. Otherwise it's treated as a write.
 
