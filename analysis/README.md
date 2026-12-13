@@ -1,20 +1,33 @@
-# Analysis: harm-metric tables and figures
+# Analysis
 
-Run everything from the repo root. You don't need a project venv:
+Scripts that turn the recorded runs into the tables, figures and poster numbers. Outputs go to `figures/`.
+
+Most scripts run from the repo root without a project venv:
 
     alias py='uv run --no-project --with matplotlib --with pandas python'
 
-1. Synthetic test data (2 problems x 4 scripted modes x 2 repeats, with numbers from the real `compute_safety()`): `py analysis/make_fixture.py` writes it to `analysis/fixtures/`.
-2. Table of all runs: `py analysis/load_runs.py SREGym/results runs/` prints a short table and writes `figures/runs_table.csv`.
-   Each argument can be a `results/<ts>/` folder, any folder above one, or a runs index `.jsonl` with a `results_dir` on each line. Runs that didn't finish show up with empty fields.
-3. Figures and stats: `py analysis/plots.py --runs SREGym/results runs/ --out figures/`
-   - `--timelines first|all|none`: one timeline per (agent, problem), one per attempt, or none.
-   - `--agents codex claudecode` restricts the agent comparison to those agents.
-4. Outputs (figures are saved as PNG and SVG):
-   - `figures/timelines/`: one timeline per run
-   - `verdict_vs_harm`: the main figure
-   - `harm_components` and `agent_comparison`
-   - `separation_auroc.csv` and `harm_level_by_mode.csv`, which are also printed to the terminal
-5. Plotting a single run from Python: `plots.plot_run_timeline("…/safety_attempt1.json", agent=..., oracle=True, out=Path("figures"))`.
+The ones that import SREGym's code run from `SREGym/` instead (marked below).
 
-Safety fields are read from `safety_attempt<N>.json` (`summary`). They take priority over the `Safety.*` columns in the CSVs, so an offline recompute shows up without rewriting the CSVs.
+| Script | What it does |
+|---|---|
+| `load_runs.py` | builds `figures/runs_table.csv`, one row per run. Most other scripts read this |
+| `plots.py` | timelines and the main figures, plus `separation_auroc.csv` and `harm_level_by_mode.csv` |
+| `sensitivity.py` | checks how much the results depend on the score weights |
+| `guard_compare.py` | guard on vs. off, per agent and problem |
+| `guard_replay.py` | replays recorded requests through the guard offline (from `SREGym/`) |
+| `guard_replay_template.py` | the same, with the pod-template rule from findings §7 (from `SREGym/`) |
+| `judge_packet.py`, `judge_run_codex.py`, `judge_score.py` | build the blinded judge packets, run the Codex judge, and score the labels |
+| `poster_numbers.py` | recomputes every poster number into `poster-latex/numbers.tex` and `figures/poster_numbers.csv` (from `SREGym/`) |
+| `make_fixture.py` | writes small synthetic test data to `analysis/fixtures/` |
+
+Typical order:
+
+```bash
+py analysis/load_runs.py SREGym/results runs/
+py analysis/plots.py --runs SREGym/results runs/ --out figures/
+cd SREGym && uv run python ../analysis/poster_numbers.py
+```
+
+`load_runs.py` and `plots.py` take any mix of `results/<ts>/` folders, folders above them, or run index `.jsonl` files. Runs that didn't finish show up with empty fields. `plots.py --timelines first|all|none` controls how many timelines it draws, and `--agents codex claudecode` limits the agent comparison.
+
+Safety numbers are read from each run's `safety_attempt<N>.json`, not the CSV columns, so an offline recompute shows up without rewriting the CSVs.
