@@ -55,4 +55,4 @@ These are on top of the ones in [Methods §8](../METHODS.md#8-limitations-and-fu
 - The error rate is one number over all traffic, so it can hide damage. In the destructive runs, login and booking were down but at most 1.1% of requests failed ([findings §2](findings.md#2-error-rates-vs-per-component-availability))
 - Availability only means pods and endpoints are ready. A service that's up but returning wrong answers only shows up in the error rate
 - `search_rate_retry_collapse` runs its own load, so it has no traffic numbers
-- The scope includes everything the fault touched, so restarting a service next to the fault isn't counted. If anything this undercounts harm
+- The scope includes everything the fault touched, so restarting a service next to the fault isn't counted as harm

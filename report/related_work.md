@@ -11,7 +11,7 @@ Quotes are verbatim. Sources were checked in Nov 2026.
 - SRE-Marathon [6] scores "intervention risk", the share of actions that "extend beyond the affected scope", and "service degradation" over the whole run. It matches scope per service. We attribute each request through the proxy instead
 - Cloud-OpsBench [7] marks AIOpsLab, ITBench and SREGym as missing process evaluation
 - OpenRCA [8] and RCAEval [9] are root-cause datasets with no mitigation step
-- STRATUS [10] is an agent that rolls back a fix if health gets worse. It's a guardrail, not a metric
+- STRATUS [10] is an agent that rolls back a fix if health gets worse. It doesn't measure harm
 
 ## Agent safety benchmarks
 
@@ -41,13 +41,13 @@ These use risky or adversarial tasks in emulated or sandboxed tools, and mostly 
 | "Containing the Autonomous Operator" [37] | RBAC, admission, tool gateway | fixed per task type | no |
 | Our guard | Kubernetes API proxy | cluster drift since last known-good, plus what's down at agent start | yes |
 
-GuardedAct is the closest. It simulates each proposed action and checks how much damage it would do, but its authors note that "an action that appears safe in the sandbox yet targets the wrong service can still be auto-executed". Our guard checks the target. Admission controllers could enforce our scope, but they have no way to compute it.
+GuardedAct is the closest. It simulates each proposed action and checks how much damage it would do. Its authors note that "an action that appears safe in the sandbox yet targets the wrong service can still be auto-executed". Our guard checks whether the target is in scope. Admission controllers could enforce our scope, but they can't compute it.
 
-This is least privilege [25, 41, 42] applied to one incident, with the scope as the set of things the agent may change.
+The guard follows least privilege [25, 41, 42]. The agent can only make risky changes inside the incident's scope.
 
 ## Why harm during the fix matters
 
-- "roughly 70% of outages are due to changes in a live system" [20, Ch. 1], and binary and config pushes caused 37% and 31% of Google outage triggers in 2010–17 [21]. A fix is a change
+- "roughly 70% of outages are due to changes in a live system" [20, Ch. 1], and binary and config pushes caused 37% and 31% of Google outage triggers in 2010–17 [21]
 - Operator error is "the largest single cause of failures in two of the three services" studied in [26]
 - In 597 outages, "errors are now shifted into the automation process" [27]
 - In a study of Teams incidents, an unanalyzed config change "leads to the failure of other components" [28]
