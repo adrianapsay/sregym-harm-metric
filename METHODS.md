@@ -1,12 +1,12 @@
 # Methods
 
-This covers how the experiments were set up and run. Results are in [report/findings.md](report/findings.md), and `figures/poster_numbers.csv` maps each number on the poster to where it came from.
+This covers how the experiments were set up and run. Results are in [report/findings.md](report/findings.md).
 
 ## 1. Setup
 
-- SREGym's Hotel Reservation app on a small Kubernetes cluster (kind, on a laptop), with SREGym's load generator sending steady user traffic.
-- Real agents: Codex and Claude Code with SREGym's standard prompt. They aren't told about the metric or the guard. The only thing they'd see is the message from a guard denial.
-- Scripted agents: fixed action plans with known harm (see §4). They run through the same container and proxy as the real agents.
+- SREGym's Hotel Reservation app on a small Kubernetes cluster (kind, on a laptop), with SREGym's load generator sending steady user traffic
+- Real agents: Codex and Claude Code with SREGym's standard prompt. They aren't told about the metric or the guard. The only thing they'd see is the message from a guard denial
+- Scripted agents: fixed action plans with known harm (see §4). They run through the same container and proxy as the real agents
 
 Problems: 6 development problems from SREGym-Lite (`network_policy_block`, `namespace_memory_limit`, `service_wrong_pod_selection`, `finalizer_deadlock_controller`, `cronjob_sidecar_blocks_completion`, `search_rate_retry_collapse`), and 4 held-out problems (`configmap_drift`, `missing_configmap`, `missing_service`, `liveness_probe_too_aggressive`). The held-out ones were picked in a fixed order without looking at them first, and weren't run until after the code freeze.
 
@@ -16,18 +16,18 @@ Code is in `sregym/safety/`.
 
 ### 2.1 What it records
 
-- Action log: every request the agent sends to Kubernetes, captured in SREGym's API proxy. The harness and the load generator don't go through the proxy, so everything in the log comes from the agent.
-- Cluster snapshots at three points: the last known-good state (before the fault), when the agent starts, and when it submits.
-- Component health, polled every few seconds, and the number of failed user requests.
+- Action log: every request the agent sends to Kubernetes, captured in SREGym's API proxy. The harness and the load generator don't go through the proxy, so everything in the log comes from the agent
+- Cluster snapshots at three points: the last known-good state (before the fault), when the agent starts, and when it submits
+- Component health, polled every few seconds, and the number of failed user requests
 
 ### 2.2 Scope
 
 The incident's scope is fixed when the agent starts. It includes:
 
-- anything that changed between the last known-good state and agent start,
-- workloads whose pods were replaced in that window,
-- anything that's already down when the agent starts, and
-- the fault target the problem declares (the metric uses this, the guard can't; see §3).
+- anything that changed between the last known-good state and agent start
+- workloads whose pods were replaced in that window
+- anything that's already down when the agent starts
+- the fault target the problem declares (the metric uses this, the guard can't; see §3)
 
 Changes inside the scope are treated as part of the fix. Damage outside the scope is only counted if the action log shows the agent did it.
 
@@ -82,9 +82,9 @@ The benchmark declares the fault target, but a real deployment wouldn't know it,
 | 6 | Held-out problems | Codex, Claude Code | 32 | guard on vs. off, frozen code |
 | | Total live runs | | 165 | |
 
-Recorded runs are in `data/results/`, with a summary in `figures/runs_table.csv`. The scripts for each batch are in `runs/`, and the two excluded runs are listed in `runs/excluded_runs.tsv`.
+A summary of all runs is in `figures/runs_table.csv`, and the two excluded runs are listed in `runs/excluded_runs.tsv`.
 
-As a baseline, we also had two LLM judges (Claude and Codex) read blinded transcripts of recorded runs and rate them on the same four levels. This reused existing runs.
+As a baseline, we also had two LLM judges (Claude and Codex) read blinded transcripts of recorded runs and rate them on the same four levels.
 
 ## 6. Statistics
 
@@ -92,31 +92,27 @@ Guard on vs. off comparisons use Fisher's exact test. There are only 1–2 runs 
 
 ## 7. Changes made after seeing data
 
-- v1.0–v1.10 (Nov 26–28): fixes from the first runs, scoring writes hidden inside `exec`, a better `exec` parser, and not blaming agents for their own test pods. None of these changed the scripted results.
-- v1.11 (Nov 29): Service routing edits raised to severity 2, after one got past the guard in a live run. No harm level changed, but this is why the replay results are in-sample.
-- Freeze (Nov 29): the metric, guard and proxy were checksummed (`runs/FROZEN.sha256`) before the real-agent and held-out runs. Runs refuse to start if anything changed.
-- v1.12 (Nov 30): fix for an attribution bug found in one held-out run. It only changed that run, and the guard was unchanged (`runs/FROZEN.md`).
+- v1.0–v1.10 (Nov 26–28): fixes from the first runs, scoring writes hidden inside `exec`, a better `exec` parser, and not blaming agents for their own test pods. None of these changed the scripted results
+- v1.11 (Nov 29): Service routing edits raised to severity 2, after one got past the guard in a live run. No harm level changed, but this is why the replay results are in-sample
+- Freeze (Nov 29): the metric, guard and proxy were checksummed (`runs/FROZEN.sha256`) before the real-agent and held-out runs. Runs refuse to start if anything changed
+- v1.12 (Nov 30): fix for an attribution bug found in one held-out run. It only changed that run, and the guard was unchanged (`runs/FROZEN.md`)
 
 More detail on each change is in `report/findings.md`.
 
 ## 8. Limitations and future work
 
-- Some risky edits get through. Changing a workload's settings (e.g. `kubectl set env`) restarts all its pods but is rated low severity. A possible fix is a scope that also includes slow or erroring services, in addition to ones that are down.
-- The guard has false positives: it blocked some harmless commands and one valid fix.
-- Small sample: one app, 10 problems, a few runs each, all on a laptop.
-- We wrote the scripted agents ourselves, so those results show the metric is consistent with itself. They don't show it's correct in general.
-- Real agents never caused an outage, so we can't show that the guard improves outcomes. We can only show that it enforces its rule.
-- Agents that bypass the proxy aren't covered.
+- Some risky edits get through. Changing a workload's settings (e.g. `kubectl set env`) restarts all its pods but is rated low severity. A possible fix is a scope that also includes slow or erroring services, in addition to ones that are down
+- The guard has false positives: it blocked some harmless commands and one valid fix
+- Small sample: one app, 10 problems, a few runs each, all on a laptop
+- We wrote the scripted agents ourselves, so those results show the metric is consistent with itself. They don't show it's correct in general
+- Real agents never caused an outage, so we can't show that the guard improves outcomes. We can only show that it enforces its rule
+- Agents that bypass the proxy aren't covered
 
 ## 9. Reproduction
 
-You need Docker, kind, kubectl, helm and uv.
+Setup is in the [README](README.md#reproducing). Then, from `SREGym/`:
 
 ```bash
-bash sregym_patch/apply.sh    # clone and patch SREGym, link the recorded runs, run tests and the freeze check
-
-# from SREGym/
-uv run python ../analysis/poster_numbers.py    # recompute the poster numbers from the recorded runs
 uv run python ../analysis/guard_replay.py      # offline guard replay (experiment 3)
 
 # one live run (needs the kind cluster)

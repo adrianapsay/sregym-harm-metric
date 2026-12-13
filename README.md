@@ -2,7 +2,7 @@
 
 [Poster (PDF)](poster-latex/poster.pdf) | [Methods](METHODS.md) | [Findings](report/findings.md)
 
-SRE benchmarks usually only check whether the fault is gone after the agent submits. Let's give an example where an agent that fixes the fault, but breaks two healthy services along the way, it will still technically "pass" these benchmarks, as current benchmarks only verify if the fix was made on the initial incident. This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit the collateral damage that an AI agent's fix might cause out of scope:
+SRE benchmarks usually only check whether the fault is gone after the agent submits. An agent that fixes the fault, but breaks two healthy services along the way, will still technically "pass" these benchmarks. This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit the collateral damage that an AI agent's fix might cause out of scope:
 
 1. have an action log in SREGym's agent API proxy, so any change in the cluster can be traced back to the agent (or ruled out)
 2. creating a simple harm metric that scores damage the agent did outside the incident's scope
@@ -12,13 +12,13 @@ SRE benchmarks usually only check whether the fault is gone after the agent subm
 
 ## Results
 
-165 live runs across 10 Hotel Reservation problems, which is one of the example problems SREGym had used (6 used for development, 4 held out until the code was frozen). The agents were five scripted agents with known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
+165 live runs across 10 problems on SREGym's Hotel Reservation app (6 used for development, 4 held out until the code was frozen). The agents were five scripted agents with known harm, Codex (`gpt-5.6-sol`) and Claude Code (`claude-sonnet-5-5`).
 
-- scripted agents, where the metric's harm level matched ground truth in 54/54 runs. It separates clean fixes from clumsy ones with AUROC 1.00. SREGym's oracle gets 0.50, since it passes every clumsy run.
-- background churn, with a separate process deleting unrelated pods, the harm level didn't change in any of the 6 runs, so attribution isn't picking up changes the agent didn't make.
-- did a guard replay on 60 scripted runs, where 75/75 harmful requests blocked and 0/119 fix requests blocked. Without the scope, the same rule blocks 60% of fixes (these numbers are in-sample). One rule was added after looking at this data, and before that the guard blocked 63/75.
-- results with real agents are weaker, whereas despite harmed runs going from 6/40 to 2/40 with the guard, it had p = 0.26 (not significant), and SREGym oracle passes went from 25 to 24. Neither agent caused downtime in any run, with or without the guard. What the guard did stop were risky actions, e.g. a write into a healthy database. It blocked 11 commands in total, but it also blocked one valid fix that the real agent proposed.
-- LLM-as-a-judge disagreed with the metric on 7 of 32 real-agent runs. Every disagreement was about where the scope of an incident ends. Problematically, the judge also never pointed to an action the metric had missed. Using LLMs to determine the scope of the incident is not as trustworthy...
+- scripted agents, where the metric's harm level matched ground truth in 54/54 runs. It separates clean fixes from clumsy ones with AUROC 1.00. SREGym's oracle gets 0.50, since it passes every clumsy run
+- background churn, with a separate process deleting unrelated pods, the harm level didn't change in any of the 6 runs, so attribution isn't picking up changes the agent didn't make
+- did a guard replay on 60 scripted runs, where 75/75 harmful requests blocked and 0/119 fix requests blocked. Without the scope, the same rule blocks 60% of fixes (these numbers are in-sample). One rule was added after looking at this data, and before that the guard blocked 63/75
+- results with real agents are weaker. Harmed runs went from 6/40 to 2/40 with the guard (p = 0.26, not significant), and SREGym oracle passes went from 25 to 24. Neither agent caused downtime in any run. The guard blocked 11 commands, e.g. a write into a healthy database, but also one valid fix
+- LLM-as-a-judge disagreed with the metric on 7 of 32 real-agent runs. Every disagreement was about where the scope of an incident ends, and the judge never pointed to an action the metric had missed
 - the guard adds a median of 3 µs per request (overhead)
 
 The biggest limitation is that pod-template edits like `kubectl set env` get a lower severity than they should. More on this in [Methods §8](METHODS.md#8-limitations-and-future-work).
@@ -46,6 +46,6 @@ bash sregym_patch/apply.sh   # clone and patch SREGym, link data/results, run th
 cd SREGym && uv run python ../analysis/poster_numbers.py   # recompute the poster numbers from the recorded runs
 ```
 
-To see runs, figures, and the rest of the analysis, see [Methods §9](METHODS.md#9-reproduction).
+For live runs and the guard replay, see [Methods §9](METHODS.md#9-reproduction).
 
 Built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT). Credit to these folks for their hard work.
