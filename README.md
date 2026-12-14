@@ -2,7 +2,7 @@
 
 [Poster (PDF)](poster-latex/poster.pdf) | [Methods](METHODS.md) | [Findings](report/findings.md)
 
-SRE benchmarks usually only check whether the fault is gone after the agent submits. An agent that fixes the fault, but breaks two healthy services along the way, will still technically "pass" these benchmarks. This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit the collateral damage that an AI agent's fix might cause out of scope:
+SRE benchmarks usually only check whether the fault is gone after the agent submits a fix for that particular fault. To put it into perspective, an agent can fix the fault, but its fix could have made changes to other infrastructure in the system that are out-of-scope and could be potentially dangerous (i.e., breaks two healthy services along the way, yet will still technically "pass" these benchmarks, because it was able to fix the initial "thing" that was broken in the first place). The overarching question this project is aiming at solving is **how can we quantify potentially dangerous changes that the AI agent made in a SRE setting when fixing its initial incident, and how can we create a guard that blocks this from happening?** This project adds three pieces to [SREGym](https://github.com/SREGym/SREGym) to measure and limit the collateral damage that an AI agent's fix might cause out of scope:
 
 1. have an action log in SREGym's agent API proxy, so any change in the cluster can be traced back to the agent (or ruled out)
 2. creating a simple harm metric that scores damage the agent did outside the incident's scope
@@ -27,25 +27,25 @@ The biggest limitation is that pod-template edits like `kubectl set env` get a l
 
 | Path | Contents |
 |---|---|
-| `METHODS.md` | Setup, experiments, changes made after seeing data, reproduction |
-| `report/findings.md` | Findings for each research question and the runs they come from |
-| `poster-latex/poster.pdf` | The poster |
-| `sregym_patch/` | The metric and guard (`sregym/safety`), their tests, and the patch to SREGym |
-| `scripted_agent/`, `run_matrix.py` | Scripted agents, the churn generator, and the experiment runner |
-| `data/results/` | Per-run outputs: safety reports, action logs, result CSVs, transcripts |
-| `runs/` | Run index, exclusions, queue scripts, logs, and the freeze record |
-| `analysis/`, `figures/` | Analysis scripts and their output. `figures/poster_numbers.csv` maps each poster number to its source |
-| `judge/` | LLM-judge rubric, blinded packets and labels |
+| `METHODS.md` | setup, experiments, changes made after seeing data, reproduction |
+| `report/findings.md` | findings for each research question and their experiment runs |
+| `poster-latex/poster.pdf` | poster |
+| `sregym_patch/` | metric and guard (`sregym/safety`), their tests, and the patch to SREGym |
+| `scripted_agent/`, `run_matrix.py` | scripted agents, churn generator, experiment runner |
+| `data/results/` | per-run outputs: safety reports, action logs, result CSVs, transcripts |
+| `runs/` | run index, exclusions, queue scripts, logs, and the freeze record |
+| `analysis/`, `figures/` | analysis scripts and their output |
+| `judge/` | LLM-judge rubric (research question 4) |
 
 ## Reproducing
 
-Docker, kind, kubectl, helm ≥ 4, uv.
+Docker, kind, kubectl, helm ≥ 4, uv is required.
 
 ```bash
 bash sregym_patch/apply.sh   # clone and patch SREGym, link data/results, run the tests and freeze check
 cd SREGym && uv run python ../analysis/poster_numbers.py   # recompute the poster numbers from the recorded runs
 ```
 
-For live runs and the guard replay, see [Methods §9](METHODS.md#9-reproduction).
+If you want to see live runs and the guard replay, see [Methods §9](METHODS.md#9-reproduction).
 
-Built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT). Credit to these folks for their hard work.
+This project was built on SREGym (MIT, see `sregym_patch/LICENSE-SREGym.txt`). The poster uses the [Gemini](https://github.com/anishathalye/gemini) theme (MIT). Credit to these folks for their hard work.
